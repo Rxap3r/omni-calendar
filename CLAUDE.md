@@ -323,7 +323,7 @@ CSS is in `styles.css`. Every class is prefixed `ch-`, and it uses Obsidian CSS 
 ## Where we stopped (keep this section up to date at the end of a session)
 
 **State:** everything up to **1.9.5** is merged and released (tags 1.8.0 … 1.9.5, PRs #28–#39). `dev-branch` = `main`,
-`dev-branch` carries **1.10.0** (reminders, see the roadmap section above), not released yet. 1.9.5: unlocking the
+**1.10.0** (reminders, see the roadmap section above) is in a PR from `dev-branch`; once merged and tagged, the next change needs **1.10.1**, or **1.11.0** for repeating tasks. 1.9.5: unlocking the
 calendar always asks first (icon, ribbon menu, command). 1.9.4 contains: the step c switch split
 in two (`tasksNoteExtras` = main "Create note for tasks", `tasksSubtaskExtras` = "Notes and descriptions on subtasks");
 switch `tasksOnEvents` ("Tasks on events": event Tasks section, *Add task…*, "2/5", tracked-event progress and the
@@ -340,7 +340,7 @@ icon right of the view title (clear when locked, faint when not; click locks; un
 ribbon menu and command – maintainer's choice).
 
 **Next on the roadmap (agreed order):**
-1. **1.10** – reminders (on `dev-branch`, not released yet; the maintainer tests on real devices after the release).
+1. **1.10** – reminders (PR open; the maintainer tests on real devices after the release).
 2. **1.11** – repeating tasks, tasks on repeating events per repeat, *Track as task* for repeats. Design agreed (see
    *Roadmap → 1.11*), three steps; **wait for the maintainer's go** before starting. Then the "Other ideas".
 3. Undecided: a progress log on events (see the roadmap note above; only if the maintainer asks).

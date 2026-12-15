@@ -4,15 +4,9 @@ Fixes and small changes are made on `dev-branch` right away and listed under **N
 They are released together when the maintainer asks for a release. At that point the section becomes the new version.
 Bugs that are known but not fixed yet are listed under **Known bugs**, so nothing gets lost between sessions.
 
-## Not released yet (1.10.0)
+## Not released yet
 
-- **Reminders for events.** The event dialog has a new **Reminder** field (e.g. 10 minutes before). On the computer you
-  get a system notification (click it to open the event); on the phone a pop-up inside Obsidian with *Open*, *Snooze 5 min*
-  and *Dismiss*. Reminders missed while Obsidian was closed appear when it starts again.
-- Reminders of **Google and Outlook** events are saved there too, so your phone's calendar app notifies you even when
-  Obsidian is closed; reminders set in Google / Outlook show up in Omni Calendar.
-- New settings tab **Reminders**: on/off, *Remind me on this device* (so a second computer stays quiet), notification or
-  pop-up, a *Test* button, default reminders for new events, and a reminder for each subscribed (ICS) calendar.
+- *(nothing yet)*
 
 ## Known bugs
 
@@ -22,6 +16,11 @@ Bugs that are known but not fixed yet are listed under **Known bugs**, so nothin
 
 Details of earlier versions are in the GitHub releases and pull requests. Recent highlights:
 
+- **1.10.0** – **Reminders for events:** a *Reminder* field in the event dialog; a system notification on the computer
+  (click opens the event), a pop-up in Obsidian on the phone (*Open*, *Snooze 5 min*, *Dismiss*); missed reminders shown
+  on the next start. Google / Outlook reminders are saved there too, so the phone's calendar app notifies even when
+  Obsidian is closed. New settings tab *Reminders* (per-device switch, notification or pop-up, *Test*, default reminders,
+  one reminder per ICS subscription).
 - **1.9.5** – Unlocking the calendar always asks first (lock icon, ribbon menu and command).
 - **1.9.4** – More things you can turn off: *Create note for tasks* and *Notes and descriptions on subtasks* (separate,
   the subtask part off by default), *Tasks on events*, and *Customize automatic lists* (own order by dragging, hide with

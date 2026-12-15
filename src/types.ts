@@ -36,6 +36,8 @@ export interface LocalEvent {
 	recurrence?: Recurrence;
 	/** Start dates (YYYY-MM-DD) of occurrences removed from a recurring series. */
 	exdates?: string[];
+	/** Reminder (1.10): minutes before the start (0 = at the start). Missing = no reminder. */
+	reminder?: number;
 	created: number;
 	updated: number;
 }
@@ -76,6 +78,8 @@ export interface CalendarSource {
 	remoteId?: string;
 	/** Google / Outlook only: the account may not write to this calendar. */
 	readOnly?: boolean;
+	/** ICS only (1.10): remind this many minutes before each event of the subscription. Missing = no reminders. */
+	reminder?: number;
 }
 
 /** A concrete, rendered occurrence of an event in a date range. */
@@ -100,6 +104,8 @@ export interface CalendarOccurrence {
 	occurrenceDate?: string;
 	/** Google / Outlook events: identifiers needed to edit or delete the event remotely. */
 	remote?: RemoteRef;
+	/** Reminder (1.10): minutes before the start (0 = at the start). Missing = no reminder. */
+	reminder?: number;
 }
 
 export interface RemoteRef {
@@ -121,6 +127,8 @@ export interface EventInput {
 	location?: string;
 	description?: string;
 	recurrence?: Recurrence;
+	/** Reminder in minutes before the start (1.10). `null` = no reminder; missing = leave it as it is (Google / Outlook edits). */
+	reminder?: number | null;
 }
 
 /** An event as returned by a provider API. */
@@ -135,6 +143,8 @@ export interface RemoteEvent {
 	location?: string;
 	description?: string;
 	url?: string;
+	/** Reminder in minutes before the start, as set in Google / Outlook. Missing = none. */
+	reminder?: number;
 }
 
 export interface SourceStatus {
@@ -211,6 +221,16 @@ export interface OmniCalendarSettings {
 	tasksListOrder: SmartListId[];
 	/** Automatic lists hidden while customizing. */
 	tasksHiddenLists: SmartListId[];
+	/** Reminders (1.10) – main switch: off hides the reminder field and nothing is announced (nothing is deleted). */
+	remindersEnabled: boolean;
+	/** Reminder of new events with a time, in minutes before the start; -1 = none. */
+	defaultReminder: number;
+	/** Reminder of new all-day events, in minutes before the start (midnight); -1 = none. */
+	defaultReminderAllDay: number;
+	/** Also announce the reminders of Google / Outlook events in Obsidian (they are also sent by Google / Outlook themselves). */
+	remindRemote: boolean;
+	/** Desktop: a system notification, a pop-up inside Obsidian, or both. Phones always get the pop-up. */
+	reminderStyle: "system" | "popup" | "both";
 	/** @deprecated replaced by sidebarView (migrated on load). */
 	sidebarOnStartup?: SidebarView;
 	notesFolder: string;

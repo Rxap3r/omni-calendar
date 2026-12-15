@@ -1,4 +1,5 @@
 import { EventRef, Modal, Setting } from "obsidian";
+import { reminderLabel } from "../reminders/options";
 import type OmniCalendarPlugin from "../main";
 import { CalendarOccurrence } from "../types";
 import { describeWhen } from "../notes";
@@ -66,6 +67,9 @@ export class EventDetailsModal extends Modal {
 		meta.createDiv({ cls: "ch-details-row", text: `🕒 ${describeWhen(occ, plugin.settings.use24h)}` });
 		if (occ.recurring) meta.createDiv({ cls: "ch-details-row ch-muted", text: "↻ Repeating event" });
 		if (occ.location) meta.createDiv({ cls: "ch-details-row", text: `📍 ${occ.location}` });
+		if (plugin.settings.remindersEnabled && occ.reminder !== undefined) {
+			meta.createDiv({ cls: "ch-details-row ch-details-reminder", text: `🔔 ${reminderLabel(occ.reminder)}` });
+		}
 		if (occ.url) {
 			const row = meta.createDiv({ cls: "ch-details-row" });
 			row.appendText("🔗 ");

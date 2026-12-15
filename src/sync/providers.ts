@@ -118,6 +118,8 @@ export const GoogleProvider: CalendarProvider = {
 			});
 			if (pageToken) q.set("pageToken", pageToken);
 			const j = await apiRequest(t, { url: `${GOOGLE_API}/calendars/${enc(calendarId)}/events?${q}` });
+			// Events that use the calendar's default reminders take them from here.
+			const calendarDefault = googleReminder(j?.defaultReminders);
 			for (const e of j?.items ?? []) {
 				if (e.status === "cancelled" || !e.start) continue;
 				const allDay = !!e.start.date;
@@ -136,6 +138,8 @@ export const GoogleProvider: CalendarProvider = {
 					location: e.location,
 					description: e.description,
 					url: e.htmlLink,
+					// The calendar's default reminders are for events with a time; all-day defaults aren't in the API.
+					reminder: e.reminders?.useDefault === false ? googleReminder(e.reminders.overrides) : allDay ? undefined : calendarDefault,
 				});
 			}
 			pageToken = j?.nextPageToken;
@@ -181,6 +185,18 @@ export const GoogleProvider: CalendarProvider = {
 	},
 };
 
+/**
+ * One reminder from Google's list: the earliest pop-up (the one that warns first), else the earliest of any kind
+ * (e-mail). Omni Calendar keeps a single reminder per event.
+ */
+export function googleReminder(list: unknown): number | undefined {
+	if (!Array.isArray(list)) return undefined;
+	const valid = list.filter((r) => r && Number.isFinite(Number(r.minutes)) && Number(r.minutes) >= 0);
+	const popups = valid.filter((r) => r.method === "popup");
+	const pick = popups.length ? popups : valid;
+	return pick.length ? Math.max(...pick.map((r) => Number(r.minutes))) : undefined;
+}
+
 function googleBody(input: EventInput, patch: boolean) {
 	const tz = localTimeZone();
 	const time = (d: Date) =>
@@ -195,6 +211,10 @@ function googleBody(input: EventInput, patch: boolean) {
 		start: time(input.start),
 		end: time(input.end),
 	};
+	// Reminder: a pop-up, which Google's apps show as a phone / browser notification. Not sent = left as it is.
+	if (input.reminder !== undefined) {
+		body.reminders = { useDefault: false, overrides: input.reminder === null ? [] : [{ method: "popup", minutes: input.reminder }] };
+	}
 	// The repeat rule of an existing event is edited in Google Calendar itself.
 	if (input.recurrence && !patch) body.recurrence = [rrule(input.recurrence, input.allDay)];
 	return body;
@@ -253,7 +273,7 @@ export const OutlookProvider: CalendarProvider = {
 			startDateTime: from.toISOString(),
 			endDateTime: to.toISOString(),
 			$top: "500",
-			$select: "id,subject,start,end,isAllDay,location,body,webLink,type,seriesMasterId,isCancelled",
+			$select: "id,subject,start,end,isAllDay,location,body,webLink,type,seriesMasterId,isCancelled,isReminderOn,reminderMinutesBeforeStart",
 		});
 		let url: string | undefined = `${GRAPH}/me/calendars/${enc(calendarId)}/calendarView?${q}`;
 		for (let i = 0; i < MAX_PAGES && url; i++) {
@@ -276,6 +296,7 @@ export const OutlookProvider: CalendarProvider = {
 					location: e.location?.displayName || undefined,
 					description: e.body?.content?.trim() || undefined,
 					url: e.webLink,
+					reminder: e.isReminderOn && Number(e.reminderMinutesBeforeStart) >= 0 ? Number(e.reminderMinutesBeforeStart) : undefined,
 				});
 			}
 			url = j?.["@odata.nextLink"];
@@ -325,6 +346,9 @@ function graphBody(input: EventInput) {
 		start: time(input.start),
 		end: time(input.end),
 	};
+	// Reminder: not sent = left as it is.
+	if (input.reminder === null) body.isReminderOn = false;
+	else if (input.reminder !== undefined) Object.assign(body, { isReminderOn: true, reminderMinutesBeforeStart: input.reminder });
 	const r = input.recurrence;
 	if (r) {
 		const s = input.start;

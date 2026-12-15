@@ -55,6 +55,18 @@ export function normalizePluginData(loaded: Partial<PluginData> | null | undefin
 	if (typeof settings.sidebarAfterClose !== "string") settings.sidebarAfterClose = "";
 	settings.sidebarUpcomingDays = days(settings.sidebarUpcomingDays, -1, 365, DEFAULT_SETTINGS.sidebarUpcomingDays);
 
+	// Reminders (1.10).
+	if (typeof settings.remindersEnabled !== "boolean") settings.remindersEnabled = DEFAULT_SETTINGS.remindersEnabled;
+	if (typeof settings.remindRemote !== "boolean") settings.remindRemote = DEFAULT_SETTINGS.remindRemote;
+	if (!["system", "popup", "both"].includes(settings.reminderStyle)) settings.reminderStyle = DEFAULT_SETTINGS.reminderStyle;
+	settings.defaultReminder = reminderSetting(settings.defaultReminder, DEFAULT_SETTINGS.defaultReminder);
+	settings.defaultReminderAllDay = reminderSetting(settings.defaultReminderAllDay, DEFAULT_SETTINGS.defaultReminderAllDay);
+	for (const src of settings.sources) {
+		const r = reminderMinutes(src.reminder);
+		if (r === undefined || src.type !== "ics") delete src.reminder;
+		else src.reminder = r;
+	}
+
 	// Tasks.
 	if (![0, 1, 2, 3].includes(Number(settings.tasksDefaultPriority))) settings.tasksDefaultPriority = 0;
 	settings.tasksUpcomingDays = days(settings.tasksUpcomingDays, 1, 3650, DEFAULT_SETTINGS.tasksUpcomingDays);
@@ -83,6 +95,19 @@ export function normalizePluginData(loaded: Partial<PluginData> | null | undefin
 	};
 }
 
+/** A reminder in minutes before the start (0 … 4 weeks), or undefined when the value is not one. */
+export function reminderMinutes(value: unknown): number | undefined {
+	if (value === null || value === undefined || value === "") return undefined;
+	const n = Number(value);
+	return Number.isFinite(n) && n >= 0 ? Math.min(40320, Math.round(n)) : undefined;
+}
+
+/** A "default reminder" setting: minutes, or -1 for none. */
+function reminderSetting(value: unknown, fallback: number): number {
+	if (Number(value) === -1) return -1;
+	return reminderMinutes(value) ?? fallback;
+}
+
 /** Paths of linked notes: strings only, each once. */
 function pathList(value: unknown): string[] {
 	return Array.isArray(value) ? Array.from(new Set(value.filter((p): p is string => typeof p === "string" && !!p))) : [];
@@ -96,6 +121,9 @@ function normalizeEvents(value: unknown): LocalEvent[] {
 		const links = pathList(ev.links);
 		if (ev.notePath && !links.includes(ev.notePath)) links.unshift(ev.notePath);
 		delete ev.notePath;
+		const reminder = reminderMinutes(ev.reminder);
+		if (reminder === undefined) delete ev.reminder;
+		else ev.reminder = reminder;
 		if (links.length) ev.links = links;
 		else delete ev.links;
 		return ev;

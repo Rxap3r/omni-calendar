@@ -7,14 +7,16 @@ import { accountsTab } from "./accountsTab";
 import { displayTab } from "./displayTab";
 import { tasksTab } from "./tasksTab";
 import { notesTab } from "./notesTab";
+import { remindersTab } from "./remindersTab";
 
-type TabId = "calendars" | "accounts" | "display" | "tasks" | "notes";
+type TabId = "calendars" | "accounts" | "display" | "reminders" | "tasks" | "notes";
 
 /** The settings tabs, in the order of the tab bar. Each one is drawn by its own file in this folder. */
 const TABS: { id: TabId; icon: string; label: string; render: (ctx: SettingsContext, el: HTMLElement) => void }[] = [
 	{ id: "calendars", icon: "calendar-days", label: "Calendars", render: calendarsTab },
 	{ id: "accounts", icon: "refresh-cw", label: "Google & Outlook", render: accountsTab },
 	{ id: "display", icon: "layout-panel-left", label: "Display", render: displayTab },
+	{ id: "reminders", icon: "bell", label: "Reminders", render: remindersTab },
 	{ id: "tasks", icon: "check-square", label: "Tasks", render: tasksTab },
 	{ id: "notes", icon: "file-text", label: "Notes", render: notesTab },
 ];

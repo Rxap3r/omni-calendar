@@ -55,7 +55,23 @@ export function setIcon(el: HTMLElement, name: string) {
 	el.dataset.icon = name;
 }
 export function normalizePath(p: string) { return p.replace(/\/+/g, "/").replace(/^\/|\/$/g, "") || "/"; }
-export class Notice { constructor(m: string) { (window as any).notices.push(m); } }
+export class Notice {
+	noticeEl: HTMLElement | null = null;
+	constructor(m: string | DocumentFragment) {
+		(window as any).notices.push(typeof m === "string" ? m : m.textContent);
+		if (typeof m === "string") return;
+		// Like Obsidian: notices with content stack in a container at the top right; a click closes them.
+		let box = document.querySelector(".notice-container");
+		if (!box) { box = document.createElement("div"); box.className = "notice-container"; document.body.appendChild(box); }
+		const el = document.createElement("div");
+		el.className = "notice";
+		el.appendChild(m);
+		el.addEventListener("click", () => this.hide());
+		box.appendChild(el);
+		this.noticeEl = el;
+	}
+	hide() { this.noticeEl?.remove(); }
+}
 export class TFile {
 	path = ""; basename = ""; extension = "md"; parent: any = null; stat = { mtime: 0 };
 	constructor(path = "") {
@@ -69,6 +85,7 @@ export class Component {
 	register(_cb?: () => void) {}
 	registerEvent() {}
 	registerInterval(i: number) { return i; }
+	registerDomEvent(el: EventTarget, type: string, cb: EventListener) { el.addEventListener(type, cb); }
 	addChild() {}
 	load() { (this as any).onload?.(); }
 }

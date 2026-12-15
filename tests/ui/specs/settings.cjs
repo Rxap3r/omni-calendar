@@ -3,8 +3,8 @@ module.exports = ({ test, expect, eq, settle, shot, path, SHOTS }) => {
 
 test("desktop: settings tabs and calendar menu", {}, async ({ page }) => {
 	await page.evaluate(() => { const m = document.getElementById("main"); m.innerHTML = ""; tab.display(); m.appendChild(tab.containerEl); });
-	const expected = { 0: "New events", 1: "Google & Outlook accounts", 2: "Calendar", 3: "Tasks", 4: "Event notes" };
-	for (let i = 0; i < 5; i++) {
+	const expected = { 0: "New events", 1: "Google & Outlook accounts", 2: "Calendar", 3: "New events", 4: "Tasks", 5: "Event notes" };
+	for (let i = 0; i < 6; i++) {
 		await page.locator(".ch-settings-tab").nth(i).click();
 		await settle(page);
 		const first = await page.$eval(".ch-settings-body .setting-item-heading .setting-item-name", (e) => e.textContent);

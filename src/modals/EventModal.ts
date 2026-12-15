@@ -9,7 +9,8 @@ import { eventKey } from "../eventLinks";
 import { eventExtras } from "../views/eventExtras";
 import { attachDraft, draftExtras, draftHasContent, EventDraft } from "../views/eventDraft";
 import { eventNowOf } from "../store";
-import { EventForm, EventModalInit, formForNew, formFromLocal, formFromRemote, LocalEventData } from "./eventForm";
+import { defaultReminder, EventForm, EventModalInit, formForNew, formFromLocal, formFromRemote, LocalEventData } from "./eventForm";
+import { reminderOptions } from "../reminders/options";
 
 /** Create / edit an event: a local one, or one in a connected Google / Outlook calendar. */
 export class EventModal extends Modal {
@@ -29,11 +30,17 @@ export class EventModal extends Modal {
 	/** New event: tasks and linked notes to attach on save (the note the event is created from is the first). */
 	private draft: EventDraft;
 	private draftUi: { setHint: (text: string) => void } | null = null;
+	/** The reminder the event had when the dialog opened (to leave a Google / Outlook reminder alone when unchanged). */
+	private readonly originalReminder: number;
+	/** The reminder was chosen by hand: the "All day" switch no longer changes it. */
+	private reminderTouched = false;
+	private reminderSelect: HTMLSelectElement | null = null;
 
 	constructor(private plugin: OmniCalendarPlugin, private init: EventModalInit = {}) {
 		super(plugin.app);
 		this.f = init.remote ? formFromRemote(init.remote) : init.event ? formFromLocal(init.event) : formForNew(plugin, init);
 		this.draft = { tasks: [], links: init.notePath ? [init.notePath] : [], track: false };
+		this.originalReminder = this.f.reminder;
 	}
 
 	onOpen() {
@@ -97,6 +104,8 @@ export class EventModal extends Modal {
 					this.f.endDate = toDateKey(addDays(parseLocal(this.f.endDate), -1));
 					this.dateFields.end?.setValue(this.f.endDate);
 				}
+				// A new event takes the default reminder for its kind, until one is chosen by hand.
+				if (isNew && !this.reminderTouched) this.setReminder(defaultReminder(this.plugin, v));
 				this.refreshVisibility();
 			})
 		);
@@ -141,6 +150,16 @@ export class EventModal extends Modal {
 		countInput.value = String(this.f.count);
 		countInput.addEventListener("change", () => (this.f.count = Math.max(1, parseInt(countInput.value) || 1)));
 		this.recurEls.push(ends.settingEl);
+
+		if (this.plugin.settings.remindersEnabled) {
+			new Setting(contentEl).setName("Reminder").setClass("ch-reminder-row").addDropdown((d) => {
+				this.reminderSelect = d.selectEl;
+				d.addOptions(reminderOptions(this.f.reminder)).setValue(String(this.f.reminder)).onChange((v) => {
+					this.f.reminder = Number(v);
+					this.reminderTouched = true;
+				});
+			});
+		}
 
 		new Setting(contentEl).setName("Location").addText((t) =>
 			t.setPlaceholder("Optional").setValue(this.f.location).onChange((v) => (this.f.location = v))
@@ -197,6 +216,14 @@ export class EventModal extends Modal {
 		buttons.addButton((b) => b.setButtonText("Save").setCta().onClick(() => void this.save()));
 
 		this.refreshVisibility();
+	}
+
+	private setReminder(minutes: number) {
+		this.f.reminder = minutes;
+		const sel = this.reminderSelect;
+		if (!sel) return;
+		if (!sel.querySelector(`option[value="${minutes}"]`)) sel.createEl("option", { value: String(minutes), text: reminderOptions(minutes)[String(minutes)] });
+		sel.value = String(minutes);
 	}
 
 	/** The occurrence this dialog edits (null for a new event). */
@@ -357,6 +384,7 @@ export class EventModal extends Modal {
 			location: f.location.trim() || undefined,
 			description: f.description.trim() || undefined,
 			recurrence,
+			reminder: f.reminder >= 0 ? f.reminder : undefined,
 		};
 		// The same event for Google / Outlook: real dates, and an exclusive end.
 		const input: EventInput = {
@@ -367,6 +395,8 @@ export class EventModal extends Modal {
 			location: data.location,
 			description: data.description,
 			recurrence,
+			// Reminders turned off: Google / Outlook keep (or choose) their own.
+			reminder: this.plugin.settings.remindersEnabled ? data.reminder ?? null : undefined,
 		};
 		return { data, input };
 	}
@@ -400,7 +430,8 @@ export class EventModal extends Modal {
 	private async saveRemoteEdit(remote: CalendarOccurrence, data: LocalEventData, input: EventInput) {
 		const store = this.plugin.store;
 		if (data.calendarId === remote.sourceId && store.getSource(data.calendarId)) {
-			await store.updateRemote(remote, input);
+			// An unchanged reminder is left alone (e.g. one that follows the calendar's default in Google).
+			await store.updateRemote(remote, this.f.reminder === this.originalReminder ? { ...input, reminder: undefined } : input);
 			return;
 		}
 		// Move to another calendar: create there first, then delete the original. Tasks and notes move along.

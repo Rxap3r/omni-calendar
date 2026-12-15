@@ -1,0 +1,186 @@
+/* Reminders (1.10): the event dialog's Reminder field, the pop-up and system notifications, the Reminders settings tab.
+   Loaded by tests/ui/run.cjs – see tests/README.md. Reminders don't run by themselves here: tests call
+   plugin.reminders.check(now). Time is frozen at 2026-11-14 10:00. */
+module.exports = ({ test, expect, eq, settle, shot, path, SHOTS }) => {
+
+// A time on a day of November 2026, worked out in the page (its time zone is Europe/Zurich, the runner's may not be).
+const at = (h, m = 0, d = 14) => [h, m, d];
+
+test("desktop: new event gets the default reminder, all-day switches it, saved with the event", {}, async ({ page }) => {
+	await page.evaluate(() => { plugin.settings.defaultReminder = 15; plugin.settings.defaultReminderAllDay = 1440; });
+	await page.click(".ch-new-btn");
+	await page.waitForTimeout(100);
+	const sel = ".ch-reminder-row select";
+	eq(await page.$eval(sel, (s) => s.value), "15", "default reminder for timed events");
+	// All day: the all-day default, and back.
+	await page.locator(".setting-item", { hasText: "All day" }).locator("input[type=checkbox], .checkbox-container").first().click();
+	eq(await page.$eval(sel, (s) => s.value), "1440", "all-day default");
+	await page.locator(".setting-item", { hasText: "All day" }).locator("input[type=checkbox], .checkbox-container").first().click();
+	eq(await page.$eval(sel, (s) => s.value), "15", "back to the timed default");
+	// Chosen by hand: the switch no longer changes it.
+	await page.selectOption(sel, "60");
+	await page.locator(".setting-item", { hasText: "All day" }).locator("input[type=checkbox], .checkbox-container").first().click();
+	eq(await page.$eval(sel, (s) => s.value), "60", "hand-picked reminder kept");
+	await page.locator(".setting-item", { hasText: "All day" }).locator("input[type=checkbox], .checkbox-container").first().click();
+	await page.fill(".ch-title-input", "Call with Anna");
+	await shot(page, "reminder-field");
+	await page.click(".ch-modal-buttons button.mod-cta");
+	await settle(page);
+	eq(await page.evaluate(() => plugin.store.events.find((e) => e.title === "Call with Anna")?.reminder), 60, "stored in the event");
+	// Editing: "No reminder" removes it.
+	await page.evaluate(() => { const e = plugin.store.events.find((x) => x.title === "Call with Anna"); new (window.__eventMod.EventModal)(plugin, { event: e }).open(); });
+	await page.waitForTimeout(100);
+	eq(await page.$eval(sel, (s) => s.value), "60", "edit dialog shows it");
+	await page.selectOption(sel, "-1");
+	await page.click(".ch-modal-buttons button.mod-cta");
+	await settle(page);
+	eq(await page.evaluate(() => plugin.store.events.find((e) => e.title === "Call with Anna").reminder), undefined, "removed");
+});
+
+test("desktop: Google event – unchanged reminder left alone, changed one sent", {}, async ({ page }) => {
+	await page.evaluate(() => {
+		window.updates = [];
+		plugin.store.remote.get("gcal")[0].reminder = 30;
+		plugin.store.updateRemote = async (o, i) => window.updates.push("reminder" in i ? i.reminder : "absent");
+		view.goTo(new Date(2026, 10, 15), "day");
+	});
+	await settle(page);
+	await page.locator(".ch-tg-event", { hasText: "Dentist" }).click();
+	await page.waitForTimeout(100);
+	eq(await page.$eval(".ch-reminder-row select", (s) => s.value), "30", "Google reminder shown");
+	await page.click(".ch-modal-buttons button.mod-cta");
+	await settle(page);
+	await page.locator(".ch-tg-event", { hasText: "Dentist" }).click();
+	await page.waitForTimeout(100);
+	await page.selectOption(".ch-reminder-row select", "-1");
+	await page.click(".ch-modal-buttons button.mod-cta");
+	await settle(page);
+	eq(await page.evaluate(() => window.updates), [undefined, null], "unchanged: not sent; removed: null");
+});
+
+test("desktop: system notification when due, only once; click opens the event", {}, async ({ page }) => {
+	await page.evaluate(() => {
+		window.__Platform.isDesktopApp = true;
+		window.shown = [];
+		window.Notification = class { constructor(t, o) { this.t = t; this.o = o; window.shown.push(this); } close() {} };
+		window.Notification.permission = "granted";
+		const e = plugin.store.events.find((x) => x.title === "Gym");
+		e.reminder = 10;
+	});
+	// Gym is tomorrow 18:00: due at 17:50.
+	eq(await page.evaluate((t) => { plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()); return window.shown.map((x) => x.t + " " + x.o.body); }, at(17, 49, 15)), [], "not yet");
+	const n = await page.evaluate((t) => { plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()); return window.shown.map((x) => [x.t, x.o.body]); }, at(17, 50, 15));
+	eq(n.length, 1, "one notification");
+	eq(n[0][0], "Gym", "title");
+	expect(n[0][1].startsWith("In 10 minutes · 18:00 – 19:30"), `body: ${n[0][1]}`);
+	eq(await page.evaluate((t) => { plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()); return window.shown.length; }, at(17, 51, 15)), 1, "only once");
+	eq(await page.locator(".notice-container .ch-reminder").count(), 0, "no pop-up with system notifications");
+	await page.evaluate(() => window.shown[0].onclick());
+	await settle(page);
+	eq(await page.$eval(".ch-title-input", (i) => i.value), "Gym", "click opens the event");
+});
+
+test("desktop: pop-up when system notifications are blocked; turned off on this device = nothing", {}, async ({ page }) => {
+	await page.evaluate(() => {
+		window.__Platform.isDesktopApp = true;
+		window.Notification = class { constructor() { throw new Error("no"); } };
+		window.Notification.permission = "denied";
+		plugin.store.events.find((x) => x.title === "Gym").reminder = 10;
+		plugin.reminders.onThisDevice = false;
+	});
+	await page.evaluate((t) => plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()), at(17, 50, 15));
+	eq(await page.locator(".ch-reminder").count(), 0, "off on this device");
+	await page.evaluate((t) => { plugin.reminders.onThisDevice = true; }, 0);
+	await page.evaluate((t) => plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()), at(17, 52, 15));
+	eq(await page.locator(".ch-reminder").count(), 1, "fallback pop-up");
+});
+
+test("mobile: pop-up with Open, Snooze and Dismiss; missed ones shown on start", { mobile: true }, async ({ page }) => {
+	await page.evaluate((last) => {
+		plugin.store.events.find((x) => x.title === "Gym").reminder = 10;
+		plugin.store.events.find((x) => x.title === "Design review").reminder = 0;
+		plugin.reminders.debugState.lastCheck = new Date(2026, 10, last[2], last[0], last[1]).getTime();
+	}, at(9, 0));
+	// Design review (today 10:00) came due while Obsidian was closed.
+	await page.evaluate((t) => plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()), at(10, 5));
+	await settle(page);
+	const pop = page.locator(".ch-reminder");
+	eq(await pop.count(), 1, "missed reminder shown");
+	expect((await pop.textContent()).includes("Design review") && (await pop.textContent()).includes("Started 5 minutes ago"), await pop.textContent());
+	await shot(page, "reminder-popup-mobile");
+	await pop.locator("button", { hasText: "Snooze" }).click();
+	eq(await pop.count(), 0, "snoozed: closed");
+	// Snooze is counted from the clock (frozen at 10:00): back at 10:05.
+	await page.evaluate((t) => plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()), at(10, 4));
+	eq(await pop.count(), 0, "not back before 5 minutes");
+	await page.evaluate((t) => plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()), at(10, 5));
+	eq(await pop.count(), 1, "back after snoozing");
+	await pop.locator("button", { hasText: "Dismiss" }).click();
+	eq(await pop.count(), 0, "dismissed");
+	await page.evaluate((t) => plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()), at(10, 20));
+	eq(await pop.count(), 0, "dismissed for good");
+	await page.evaluate((t) => plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()), at(17, 50, 15));
+	await pop.locator("button", { hasText: "Open" }).click();
+	await settle(page);
+	eq(await page.$eval(".ch-title-input", (i) => i.value), "Gym", "Open opens the event");
+});
+
+test("desktop: ICS calendar reminder, Google reminders can be left to Google, main switch", {}, async ({ page }) => {
+	await page.evaluate(() => {
+		window.__Platform.isDesktopApp = false; // pop-ups are easier to count
+		plugin.store.remote.get("gcal")[0].reminder = 10; // Dentist tomorrow 14:00
+		plugin.settings.remindRemote = false;
+	});
+	await page.evaluate((t) => plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()), at(13, 50, 15));
+	eq(await page.locator(".ch-reminder").count(), 0, "Google reminder left to Google");
+	await page.evaluate((t) => { plugin.settings.remindRemote = true; plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()); }, at(13, 51, 15));
+	eq(await page.locator(".ch-reminder", { hasText: "Dentist" }).count(), 1, "Google reminder in Obsidian");
+	// ICS: one reminder for the whole subscription.
+	const next = await page.evaluate(() => {
+		const o = plugin.store.getOccurrences(new Date(), new Date(Date.now() + 30 * 864e5)).find((x) => x.sourceId === "ics1" && !x.allDay && x.start > new Date());
+		return o && { t: o.start.getTime(), title: o.title };
+	});
+	expect(!!next, "an ICS event ahead");
+	await page.evaluate(() => { plugin.settings.sources.find((s) => s.id === "ics1").reminder = 30; });
+	await page.evaluate((t) => plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()), next.t - 30 * 60000);
+	eq(await page.locator(".ch-reminder", { hasText: next.title }).count(), 1, "ICS reminder");
+	// Main switch off: nothing, and no field in the dialog.
+	await page.evaluate(() => { plugin.settings.remindersEnabled = false; plugin.store.events.find((x) => x.title === "Gym").reminder = 10; });
+	await page.evaluate((t) => plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()), at(17, 50, 15));
+	eq(await page.locator(".ch-reminder", { hasText: "Gym" }).count(), 0, "switched off");
+	await page.evaluate(() => document.querySelector(".notice-container")?.remove());
+	await page.click(".ch-new-btn");
+	await page.waitForTimeout(100);
+	eq(await page.locator(".ch-reminder-row").count(), 0, "no field");
+});
+
+test("desktop: details view shows the reminder", {}, async ({ page }) => {
+	await page.evaluate(() => {
+		plugin.settings.clickOpens = "details";
+		plugin.store.events.find((x) => x.title === "Gym").reminder = 60;
+		view.goTo(new Date(2026, 10, 15), "day");
+	});
+	await settle(page);
+	await page.locator(".ch-tg-event", { hasText: "Gym" }).click();
+	await settle(page);
+	eq(await page.locator(".ch-details-reminder").textContent(), "🔔 1 hour before", "reminder row");
+});
+
+test("desktop: Reminders settings tab", {}, async ({ page }) => {
+	await page.evaluate(() => { const m = document.getElementById("main"); m.innerHTML = ""; tab.constructor.tab = "reminders"; tab.display(); m.appendChild(tab.containerEl); });
+	await settle(page);
+	await shot(page, "settings-reminders");
+	const names = await page.$$eval(".ch-settings-body .setting-item-name", (els) => els.map((e) => e.textContent));
+	for (const n of ["Reminders", "Remind me on this device", "How to remind on the computer", "Default reminder", "Google and Outlook events", "Subscribed (ICS)"]) {
+		expect(names.includes(n), `setting ${n} (${names.join(" | ")})`);
+	}
+	await page.locator(".setting-item", { hasText: "Subscribed (ICS)" }).locator("select").selectOption("15");
+	eq(await page.evaluate(() => plugin.settings.sources.find((s) => s.id === "ics1").reminder), 15, "ICS reminder saved");
+	await page.locator(".setting-item", { hasText: "Remind me on this device" }).locator("input[type=checkbox], .checkbox-container").first().click();
+	eq(await page.evaluate(() => window.deviceStorage["omni-calendar-reminders-off"]), "1", "per device, not in data.json");
+	eq(await page.evaluate(() => JSON.stringify(plugin.data).includes("reminders-off")), false, "not in data.json");
+	await page.locator("button", { hasText: "Test" }).click();
+	eq(await page.locator(".ch-reminder", { hasText: "Test reminder" }).count(), 1, "test reminder");
+});
+
+};

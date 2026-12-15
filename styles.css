@@ -891,3 +891,38 @@
 .ch-lock-indicator:hover { opacity: 1; }
 .ch-lock-indicator.is-locked { color: var(--text-accent); opacity: 1; }
 .ch-lock-indicator svg { width: 14px; height: 14px; }
+
+/* ---------------------------------------------------------------- reminders (1.10) */
+.ch-reminder {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding-left: 8px;
+	border-left: 3px solid var(--ch-event-color, var(--interactive-accent));
+	min-width: 220px;
+}
+.ch-reminder-head {
+	display: flex;
+	gap: 6px;
+	align-items: baseline;
+	font-weight: var(--font-semibold);
+}
+.ch-reminder-title {
+	overflow-wrap: anywhere;
+}
+.ch-reminder-when {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+.ch-reminder-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 4px;
+}
+.ch-reminder-buttons button {
+	font-size: var(--font-ui-small);
+	padding: 2px 10px;
+	height: auto;
+	min-height: 28px;
+}

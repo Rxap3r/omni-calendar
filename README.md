@@ -11,6 +11,7 @@ Calendar, iCloud** or any other calendar that offers an ICS link.
 - 🔄 **Two-way Google Calendar & Outlook / Microsoft 365**: one-click sign-in, then create, edit, move and delete events from Obsidian. Your sign-in stays on your device
 - 🌐 **External calendars (read-only)**: subscribe to ICS / iCal links from Google, Outlook, Proton, iCloud, Fastmail, Nextcloud and others. Recurring events, exceptions and time zones are supported
 - 📝 **Notes for events**: create a note from any event using a template you can change. Local events stay linked to their note
+- 🔔 **Reminders** (new in 1.10): a notification before an event starts – a system notification on the computer, a pop-up in Obsidian on the phone. Reminders of Google / Outlook events are saved there too, so your phone's calendar app notifies you even when Obsidian is closed
 - 🎨 Several local calendars, each with its own colour, and a filter to show or hide calendars
 - ☑️ **Tasks** (new in 1.7): your own to-do lists with priorities, dates, time blocks, subtasks and linked notes, on a separate **Tasks** page or in the sidebar
 - 📋 **Embed an agenda in any note** with an `omni-calendar` code block
@@ -27,6 +28,7 @@ Calendar, iCloud** or any other calendar that offers an ICS link.
 
 - [Installation](#installation-with-brat-beta)
 - [Using the calendar](#using-the-calendar): views, sidebar, creating events, notes, agenda in notes
+- [Reminders](#reminders): notifications before events start
 - [Tasks](#tasks): lists, priorities, subtasks, linked notes
 - [Which connection method should I use?](#which-connection-method-should-i-use)
 - [Google & Outlook (two-way)](#two-way-sync-with-google-calendar-and-outlook--microsoft-365): sign-in, own app registration, editing, security
@@ -193,6 +195,41 @@ The embedded agenda updates when events change. Click an entry to open it.
 
 ---
 
+## Reminders
+
+Omni Calendar can remind you before an event starts (new in 1.10).
+
+**Setting a reminder:** the event dialog has a **Reminder** field: *No reminder*, *At the start*, 5 / 10 / 15 / 30 minutes,
+1 or 2 hours, 1 or 2 days, or 1 week before. New events start with the **default reminder** (*Settings → Omni Calendar →
+Reminders*, 10 minutes before; none for all-day events). The details view shows it as "🔔 10 minutes before".
+
+**How you are reminded:**
+
+- **On the computer:** a **system notification** (Windows / macOS / Linux). Clicking it opens the event. You can choose a
+  pop-up inside Obsidian instead, or both (*Settings → Omni Calendar → Reminders → How to remind on the computer*). If
+  system notifications are blocked, the pop-up is shown instead. The **Test** button next to it shows a test reminder.
+- **On the phone:** a **pop-up inside Obsidian**, with *Open*, *Snooze 5 min* and *Dismiss*. Obsidian doesn't let plugins
+  send phone notifications or run in the background, so this only works while Obsidian is open.
+- **Google and Outlook events:** the reminder is also **saved in Google or Outlook**. Your phone's calendar app (Google
+  Calendar, Outlook) then sends a **real phone notification**, even when Obsidian is closed. Reminders you set in Google or
+  Outlook show up in Omni Calendar too. If you'd rather only get the notification from Google / Outlook, turn off
+  *Reminders → Google and Outlook events*.
+- **Subscriptions (ICS, e.g. Proton):** they are read-only, so you choose one reminder for all events of a subscription in
+  *Settings → Omni Calendar → Reminders*.
+
+**Good to know:**
+
+- Reminders only appear **while Obsidian is running** (minimised is fine). Reminders that came due while Obsidian was closed
+  or the computer was asleep are shown **when it starts or wakes up**, up to a day later.
+- Each reminder comes **once per device**. If you use Obsidian on two computers, turn off **Remind me on this device** on
+  the one that shouldn't remind you. This switch only changes the device you're on.
+- Moving an event or changing its reminder time reminds you again at the new time.
+- All-day events count from midnight at the start of the day: *At the start* reminds at 00:00, *1 day before* at 00:00 the
+  day before (this is how Google and Outlook count too).
+- **Reminders** (the main switch) turned off hides the field and stops all reminders. The reminders you set are kept.
+
+---
+
 ## Tasks
 
 Tasks are a separate to-do system inside Omni Calendar (new in **1.7**). You create them in the plugin. Nothing is read out of your notes, but you can **link notes** to a task.
@@ -280,7 +317,7 @@ Tasks are a separate to-do system inside Omni Calendar (new in **1.7**). You cre
   next to *Event* detaches the task (the task stays).
 - Works for local, **Google, Outlook and subscribed (ICS)** events. These tasks are kept **only in Obsidian**.
 - On a **repeating event**, tasks belong to the repeat you clicked (e.g. only the meeting on 14 Nov).
-  Tasks that repeat with the event are planned for 1.10.
+  Tasks that repeat with the event are planned for 1.11.
 - **A new event** can get its tasks (and linked notes) right away in its dialog. They are attached when you click
   *Save*; *Cancel* forgets them. Saved to several calendars, they go with **one** copy, the first calendar in *Save to*
   (the dialog says which). A new repeating event gets them on its first repeat. *Create note* is offered once the event is saved.
@@ -304,7 +341,7 @@ Tasks are a separate to-do system inside Omni Calendar (new in **1.7**). You cre
   because they often have their own day. When you tick off the event while some are still open, you're asked whether to
   mark them as done too (*Only the event* / *Mark all as done*).
 - Works for local, Google, Outlook and ICS events; the "done" mark is kept only in Obsidian. Deleting the event removes it.
-- Not yet for repeating events (each repeat ticked off separately comes with 1.10). Switch it off again in the dialog or with
+- Not yet for repeating events (each repeat ticked off separately comes with 1.11). Switch it off again in the dialog or with
   right-click → *Stop tracking as task*.
 
 **Tasks in the calendar** (new in **1.8**):
@@ -329,7 +366,7 @@ the heading opens the Tasks page. Turn it off in *Settings → Omni Calendar →
 Tasks are stored with your local events in the plugin's `data.json`, so they sync the same way (see [Where data is stored](#where-data-is-stored)).
 
 Coming next (see the [roadmap](#roadmap-ideas)):
-- **1.10:** repeating tasks, and tasks on repeating events that repeat with them.
+- **1.11:** repeating tasks, and tasks on repeating events that repeat with them.
 
 ## Which connection method should I use?
 
@@ -600,7 +637,7 @@ ICS links can only be read. For Google and Outlook, use the two-way account conn
 
 ## Settings reference
 
-The settings are split into five tabs. Longer explanations sit in collapsible **ℹ** sections.
+The settings are split into six tabs. Longer explanations sit in collapsible **ℹ** sections.
 
 | Tab | Setting | Description |
 | --- | --- | --- |
@@ -623,6 +660,13 @@ The settings are split into five tabs. Longer explanations sit in collapsible **
 | | When the day planner opens the calendar | What ⤢ in the day planner does to the sidebar: **switch to the mini calendar** (default), close the day planner, or keep it |
 | | Then show this sidebar tab | Only with *close it*: which tab of the calendar's sidebar (left or right) is shown afterwards, e.g. *Files* or *Bookmarks*. The list shows the tabs that are in that sidebar right now. *Let Obsidian decide* keeps Obsidian's choice |
 | | Upcoming list in the mini calendar | How far ahead "Upcoming" looks: *Hidden*, *Tomorrow only*, the standard periods, *Same as agenda length*, or custom (up to 1 year) |
+| **Reminders** | Reminders | Main switch. Off hides the reminder field and nothing is announced; set reminders are kept |
+| | Remind me on this device | On by default. Only changes the device you're on, e.g. to stop a second computer from reminding you too |
+| | How to remind on the computer | *System notification* (default), *Pop-up in Obsidian*, or *Both*. **Test** shows a test reminder. Phones always use the pop-up |
+| | Default reminder | For new events with a time (default 10 minutes before) |
+| | Default reminder for all-day events | For new all-day events (default none), counted from midnight |
+| | Google and Outlook events | Also remind in Obsidian about Google / Outlook events (on by default). Their reminders also come from Google / Outlook itself |
+| | (each subscription) | One reminder for all events of an ICS subscription (default none) |
 | **Tasks** | Use tasks | Main switch for everything task-related. Off hides it but deletes nothing |
 | | Tasks in sidebar | Shows the Tasks page in the sidebar (same side as the calendar), independent of mini calendar / day planner |
 | | Done section in lists | Collapsed "Done" section in your lists and *All* |
@@ -661,6 +705,8 @@ The settings are split into five tabs. Longer explanations sit in collapsible **
 ## Where data is stored
 
 - **Local events, tasks and settings:** `.obsidian/plugins/omni-calendar/data.json`. Obsidian Sync and other sync tools carry them to your other devices. The plugin reloads automatically when Sync changes this file.
+- **Reminders:** the reminder of a local event is in `data.json`; that of a Google / Outlook event is stored in Google /
+  Outlook. Which reminders were already shown, and *Remind me on this device*, are stored on each device only.
 - **Cached ICS calendars:** `.obsidian/plugins/omni-calendar/cache/*.ics`
 - **Google / Outlook:** account settings (client ID, account label, chosen calendars) are in `data.json`. Sign-in tokens and the Google client secret are **only** in Obsidian's secure storage on each device. Events are kept in memory.
 - **Event notes:** ordinary Markdown files in your notes folder. Which notes are linked to which event, and the tasks of
@@ -810,7 +856,7 @@ A to-do system that lives **inside Omni Calendar**: tasks are created in the plu
   - **small:** only tracked events, the log in the event's details view (stored on the hidden tracking task).
     *Stop tracking* would then have to ask before deleting the entries;
   - **bigger:** a log on every event, stored per event like linked notes. Better to pick one way and not build both.
-  - Repeating events only after 1.10.
+  - Repeating events only after 1.11.
 
 **"Create note" for tasks (maintainer's idea) – ✅ done in 1.9.3** (in the task dialog, the "add description" link became a small ≡ button per subtask that opens its description and notes)
 - Like for events: **right-click a task → Create note**, plus a button in the task dialog and the details view.
@@ -834,9 +880,9 @@ A to-do system that lives **inside Omni Calendar**: tasks are created in the plu
 - In the calendar it is **not shown twice**: the event gets a small tick circle and is struck through once done.
 - It follows the event (title, day) and is deleted with it, like event tasks. Works for Google/Outlook/ICS events too;
   the "done" mark is kept only in Obsidian.
-- Repeating events (tick off each repeat separately) come with step 3 (1.10).
+- Repeating events (tick off each repeat separately) come with step 3 (1.11).
 
-**Step 3 – version 1.10: repeating** (renumbered: 1.9 became the details view). Agreed design, built in **three steps**:
+**Step 3 – version 1.11: repeating** (renumbered: 1.9 became the details view, 1.10 the reminders). Agreed design, built in **three steps**:
 1. **Repeating tasks.**
    - **Repeat options:** the same as for events (daily, weekly, monthly, yearly, custom; ends never / on a date / after a number of times).
    - A repeating task stays **one** task: ticking it off moves it to its next date, and each completed occurrence is only a
@@ -854,7 +900,9 @@ A to-do system that lives **inside Omni Calendar**: tasks are created in the plu
 - Google Tasks.
 - Reminders for tasks, together with the notifications feature below.
 
-### Planned after Tasks: event reminders and notifications
+### Event reminders and notifications – done in 1.10
+
+Built as agreed (see [Reminders](#reminders)). The original plan:
 
 - **Reminder field** in the event dialog (none, at start, 5/10/15/30 minutes, 1 hour, 1 day before) and a **default reminder** in settings, plus an on/off switch for each device so two computers don't both notify.
 - **Desktop:** system notifications from Obsidian, clicking one opens the event. They work while Obsidian is running (even minimised). Reminders missed while it was closed are shown on the next start.
@@ -862,6 +910,8 @@ A to-do system that lives **inside Omni Calendar**: tasks are created in the plu
 - **Google / Outlook events:** the reminder is saved in Google or Outlook itself (both APIs support it), so the phone's calendar app sends a **real phone notification**, even when Obsidian is closed. A desktop notification from Obsidian is optional.
 - Optional desktop reminders for read-only ICS calendars (e.g. Proton).
 - Each reminder fires only once, and timing stays reliable across sleep mode and restarts.
+
+Possible later: several reminders per event, reminders for tasks, a small bell on events that have a reminder.
 
 ### Other ideas
 

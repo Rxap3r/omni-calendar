@@ -8,6 +8,7 @@ import { AccountManager } from "./sync/accounts";
 import { SidebarManager } from "./sidebar";
 import { registerCommands } from "./commands";
 import { CalendarLock } from "./calendarLock";
+import { ReminderService } from "./reminders/ReminderService";
 import { CalendarView } from "./views/CalendarView";
 import { MiniCalendarView } from "./views/MiniCalendarView";
 import { TasksView } from "./views/TasksView";
@@ -32,6 +33,8 @@ export default class OmniCalendarPlugin extends Plugin {
 	private ribbonMenuShownAt = 0;
 	/** "Lock calendar": no accidental changes by dragging or tapping (per device). */
 	lock!: CalendarLock;
+	/** Event reminders (1.10). */
+	reminders!: ReminderService;
 
 	async onload() {
 		await this.loadPluginData();
@@ -40,6 +43,7 @@ export default class OmniCalendarPlugin extends Plugin {
 		this.tasks = new TaskStore(this);
 		this.sidebar = new SidebarManager(this);
 		this.lock = new CalendarLock(this);
+		this.reminders = new ReminderService(this);
 
 		this.registerView(VIEW_TYPE_CALENDAR, (leaf) => new CalendarView(leaf, this));
 		this.registerView(VIEW_TYPE_MINI, (leaf) => new MiniCalendarView(leaf, this));
@@ -65,7 +69,10 @@ export default class OmniCalendarPlugin extends Plugin {
 			await this.sidebar.applyTasks(false);
 			// From now on keep the settings in sync when the user closes or drags our sidebar views.
 			this.registerEvent(this.app.workspace.on("layout-change", () => this.sidebar.syncSetting()));
-			void this.store.refreshAll();
+			// Reminders start once Google / Outlook events are loaded (or after a minute when offline), so reminders
+			// missed while Obsidian was closed are found for them too.
+			const loaded = this.store.refreshAll();
+			void Promise.race([loaded, new Promise((r) => window.setTimeout(r, MS_MIN))]).then(() => this.reminders.start());
 			this.scheduleRefresh();
 			// Automatic clean-up of completed tasks (if turned on): now and every few hours.
 			void this.cleanUpDoneTasks();
@@ -74,6 +81,7 @@ export default class OmniCalendarPlugin extends Plugin {
 	}
 
 	onunload() {
+		this.reminders?.stop();
 		if (this.refreshTimer !== null) window.clearInterval(this.refreshTimer);
 	}
 

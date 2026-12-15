@@ -4,9 +4,15 @@ Fixes and small changes are made on `dev-branch` right away and listed under **N
 They are released together when the maintainer asks for a release. At that point the section becomes the new version.
 Bugs that are known but not fixed yet are listed under **Known bugs**, so nothing gets lost between sessions.
 
-## Not released yet
+## Not released yet (1.10.0)
 
-- *(nothing yet)*
+- **Reminders for events.** The event dialog has a new **Reminder** field (e.g. 10 minutes before). On the computer you
+  get a system notification (click it to open the event); on the phone a pop-up inside Obsidian with *Open*, *Snooze 5 min*
+  and *Dismiss*. Reminders missed while Obsidian was closed appear when it starts again.
+- Reminders of **Google and Outlook** events are saved there too, so your phone's calendar app notifies you even when
+  Obsidian is closed; reminders set in Google / Outlook show up in Omni Calendar.
+- New settings tab **Reminders**: on/off, *Remind me on this device* (so a second computer stays quiet), notification or
+  pop-up, a *Test* button, default reminders for new events, and a reminder for each subscribed (ICS) calendar.
 
 ## Known bugs
 

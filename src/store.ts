@@ -291,6 +291,7 @@ export class CalendarStore extends Events {
 				readOnly: false,
 				recurring,
 				occurrenceDate: toDateKey(s),
+				reminder: ev.reminder,
 			});
 		};
 
@@ -348,7 +349,7 @@ export class CalendarStore extends Events {
 			const cal = this.ics.get(source.id);
 			if (cal) {
 				cal.source = source;
-				out.push(...cal.getOccurrences(rangeStart, rangeEnd));
+				for (const o of cal.getOccurrences(rangeStart, rangeEnd)) out.push(source.reminder === undefined ? o : { ...o, reminder: source.reminder });
 			}
 		}
 		out.sort((a, b) => {
@@ -380,6 +381,7 @@ export class CalendarStore extends Events {
 			readOnly: !!source.readOnly || !this.plugin.accounts.getAccount(source.accountId),
 			recurring: !!e.seriesId,
 			remote: { id: e.id, seriesId: e.seriesId, etag: e.etag },
+			reminder: e.reminder,
 		};
 	}
 

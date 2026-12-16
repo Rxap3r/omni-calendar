@@ -1,6 +1,6 @@
 {
   "name": "obsidian-omni-calendar",
-  "version": "1.9.5",
+  "version": "1.10.0",
   "description": "Full-page and sidebar calendar for Obsidian with local events and Google / Outlook / Proton (ICS) calendar subscriptions.",
   "main": "main.js",
   "scripts": {

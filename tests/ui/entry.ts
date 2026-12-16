@@ -101,6 +101,8 @@ function fakeWorkspace() {
 
 	const plugin: any = new (OmniCalendarPlugin as any)(app);
 	await plugin.onload();
+	// Reminders don't run by themselves in the tests (time is frozen); reminders.cjs calls check(now).
+	plugin.reminders.stop();
 
 	// ---- fixtures
 	// Most tests drive the edit dialogs by clicking events / tasks; the details-view tests (details.cjs) switch

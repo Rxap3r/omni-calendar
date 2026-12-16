@@ -44,10 +44,12 @@ export interface EventForm {
 	endsMode: "never" | "until" | "count";
 	until: string;
 	count: number;
+	/** Minutes before the start; -1 = no reminder. */
+	reminder: number;
 }
 
 /** A local event as it is stored, without the fields the store fills in. */
-export type LocalEventData = Pick<LocalEvent, "title" | "calendarId" | "allDay" | "start" | "end" | "location" | "description" | "recurrence">;
+export type LocalEventData = Pick<LocalEvent, "title" | "calendarId" | "allDay" | "start" | "end" | "location" | "description" | "recurrence" | "reminder">;
 
 const NO_REPEAT = { freq: "none", interval: 1, endsMode: "never", until: "", count: 10 } as const;
 
@@ -72,6 +74,7 @@ export function formFromRemote(occ: CalendarOccurrence): EventForm {
 		location: occ.location ?? "",
 		description: occ.description ?? "",
 		...NO_REPEAT,
+		reminder: occ.reminder ?? -1,
 	};
 }
 
@@ -91,6 +94,7 @@ export function formFromLocal(ev: LocalEvent): EventForm {
 		endsMode: r?.until ? "until" : r?.count ? "count" : "never",
 		until: r?.until ?? "",
 		count: r?.count ?? 10,
+		reminder: ev.reminder ?? -1,
 	};
 }
 
@@ -122,5 +126,13 @@ export function formForNew(plugin: OmniCalendarPlugin, init: EventModalInit): Ev
 		location: init.location ?? "",
 		description: init.description ?? "",
 		...NO_REPEAT,
+		reminder: defaultReminder(plugin, allDay),
 	};
+}
+
+/** The reminder a new event starts with (-1 = none; also when reminders are turned off). */
+export function defaultReminder(plugin: OmniCalendarPlugin, allDay: boolean): number {
+	const s = plugin.settings;
+	if (!s.remindersEnabled) return -1;
+	return allDay ? s.defaultReminderAllDay : s.defaultReminder;
 }

@@ -107,8 +107,9 @@ Shared helpers live in one place. Before writing a small helper (error text, plu
 | `modals/SignInModal.ts` | Account connection (quick sign-in or own app registration) |
 | `modals/EventDetailsModal.ts`, `modals/TaskDetailsModal.ts` | The details view (1.9) of events (also read-only ones) and tasks: everything at a glance, quick actions, **Edit notes** (`views/notesBlock.ts`), Edit button. They redraw on changes, but not while notes are being edited |
 | `views/tasks/openTask.ts`, `openOccurrence` / `editOccurrence` in `views/shared.ts` | What a click opens (setting `clickOpens`: details / edit); right-click menus offer *Show details* and *Edit* |
+| `reminders/` | 1.10: `options.ts` (choices, wording), `due.ts` (which reminders are due – pure), `ReminderService.ts` (`plugin.reminders`: timer, notifications, pop-up, per-device state) |
 | `modals/ConfirmModal.ts`, `confirmations.ts` | Yes/no and multiple-choice dialogs; the shared "delete event (with its tasks)" and "delete list" questions |
-| `settings/` | Settings window: `SettingTab.ts` (tab bar), one file per tab (`calendarsTab`, `accountsTab`, `displayTab`, `tasksTab`, `notesTab`), `controls.ts` (`periodSetting`, `numberSetting`, calendar row) |
+| `settings/` | Settings window: `SettingTab.ts` (tab bar), one file per tab (`calendarsTab`, `accountsTab`, `displayTab`, `remindersTab`, `tasksTab`, `notesTab`), `controls.ts` (`periodSetting`, `numberSetting`, calendar row) |
 | `notes.ts`, `dateUtils.ts`, `periods.ts`, `util.ts` | Event notes + template; date helpers; period choices and wording; error text, plural, clamp |
 
 CSS is in `styles.css`. Every class is prefixed `ch-`, and it uses Obsidian CSS variables only, so it supports light/dark mode and themes.
@@ -283,7 +284,14 @@ CSS is in `styles.css`. Every class is prefixed `ch-`, and it uses Obsidian CSS 
       - dialog: an "add description" link that opens a small field on demand.
 
       Longer content belongs in a note.
-  - **1.10 (was 1.9):** repeating tasks, per-occurrence tasks on repeating events, *Track as task* for repeats. A repeating task stays ONE item; completed occurrences are small "done on date" entries, not copies (agreed, to keep Done uncluttered).
+  - **1.11 (was 1.9, then 1.10; reminders went first on the maintainer's request) – agreed design, build in 3 steps (maintainer: don't start until asked):**
+    1. **Repeating tasks:** the **same repeat options as events** (daily/weekly/monthly/yearly/custom, ends never / on date /
+       after n). A repeating task stays ONE item; ticking it off moves it to the next date; completed occurrences are small
+       "done on date" entries, not copies (keeps Done uncluttered). **Per date, separate:** subtask ticks (the next date
+       starts unticked), **progress log** and **notes** belong to each occurrence. **Calendar shows every future occurrence**
+       (like repeating events) but **kept light** (faint task style, no extra clutter in the day counter).
+    2. **Tasks on repeating events:** the event's tasks work as a template; each occurrence has its own ticks.
+    3. ***Track as task* for repeating events:** each repeat ticked off on its own.
   - **Completed tasks (1.7.5):**
     - Done shows the last `tasksDoneVisibleDays` (default 30, -1 = everything), with "Show older";
     - "Clear completed";
@@ -291,18 +299,32 @@ CSS is in `styles.css`. Every class is prefixed `ch-`, and it uses Obsidian CSS 
     - Period settings use `periodSetting()` in `settings/controls.ts`. Use it for any new "how long / how far" setting.
       Every such setting must offer the **same** `STANDARD_PERIODS` (7d, 2w, 30d, 60d, 90d, 6mo, 1y), plus setting-specific extras and "Custom…". The maintainer asked for this uniformity, and a test checks it.
   - **Later:** Microsoft To Do sync (`Tasks.ReadWrite`, re-consent needed), Google Tasks, task reminders.
-- **After Tasks: reminders and notifications.** See the README roadmap for the agreed design:
-  - a reminder field and a default reminder;
-  - desktop system notifications;
-  - an in-app pop-up on mobile;
-  - reminders stored in Google/Outlook for real phone notifications.
+- **Reminders (1.10, on `dev-branch`; the maintainer asked for them before repeating tasks):** `src/reminders/`.
+  - One reminder per event, minutes before the start (0 = at the start): `LocalEvent.reminder`, `CalendarOccurrence.reminder`,
+    ICS subscriptions `CalendarSource.reminder` (one for all its events). Google: `reminders.overrides` (popup; read: the
+    earliest pop-up, or the calendar's `defaultReminders` for `useDefault` timed events); Outlook: `isReminderOn` +
+    `reminderMinutesBeforeStart`. `EventInput.reminder`: number, `null` = none, missing = leave it (drag/moves, *Edit notes*,
+    and the dialog when the reminder wasn't changed – so a Google "calendar default" isn't overwritten).
+  - `due.ts` (pure, tested in `tests/sync`): due when its time has come and the event hasn't ended, or it came due while
+    Obsidian wasn't checking (closed / asleep, `lastCheck`); never older than a day; once per id (`key|start|minutes`, so a
+    moved event or changed time reminds again); snooze 5 min.
+  - `ReminderService.ts` (`plugin.reminders`): checks every 20 s + on window focus; starts after the first refresh of
+    Google/Outlook (or 1 min). State and the switch *Remind me on this device* are **per device** (`app.saveLocalStorage`,
+    keys `omni-calendar-reminders`, `omni-calendar-reminders-off`), not data.json. Desktop: `Notification` (click opens the
+    event), falls back to the pop-up when blocked; setting `reminderStyle` system/popup/both. Phones: pop-up = an Obsidian
+    `Notice` (duration 0) with Open / Snooze / Dismiss – doesn't take the focus (no keyboard on tablets).
+  - Settings tab **Reminders** (`settings/remindersTab.ts`): `remindersEnabled` (main switch, hides the field),
+    `defaultReminder` (10 min), `defaultReminderAllDay` (none), `remindRemote`, ICS rows, *Test* button. All-day reminders
+    count from midnight (as in Google/Outlook).
+  - The UI tests stop the timer (`entry.ts`) and call `plugin.reminders.check(now)` themselves (`specs/reminders.cjs`).
+  - Not built (ideas): several reminders per event, reminders for tasks, a bell on event chips.
 - Other ideas are in the README roadmap.
 
 ## Where we stopped (keep this section up to date at the end of a session)
 
-**State:** everything up to **1.9.4** is merged and released (tags 1.8.0 … 1.9.4, PRs #28–#38). **1.9.5** (unlocking the
-calendar always asks first: icon, ribbon menu, command) is in a PR from `dev-branch`; once merged and tagged, the next
-change needs **1.9.6**, or **1.10.0** for repeating tasks. 1.9.4 contains: the step c switch split
+**State:** everything up to **1.9.5** is merged and released (tags 1.8.0 … 1.9.5, PRs #28–#39). `dev-branch` = `main`,
+**1.10.0** (reminders, see the roadmap section above) is in a PR from `dev-branch`; once merged and tagged, the next change needs **1.10.1**, or **1.11.0** for repeating tasks. 1.9.5: unlocking the
+calendar always asks first (icon, ribbon menu, command). 1.9.4 contains: the step c switch split
 in two (`tasksNoteExtras` = main "Create note for tasks", `tasksSubtaskExtras` = "Notes and descriptions on subtasks");
 switch `tasksOnEvents` ("Tasks on events": event Tasks section, *Add task…*, "2/5", tracked-event progress and the
 "mark open tasks done?" question; off → untimed event tasks count in the day counter; check with `eventTasksOn(s)`);
@@ -318,11 +340,14 @@ icon right of the view title (clear when locked, faint when not; click locks; un
 ribbon menu and command – maintainer's choice).
 
 **Next on the roadmap (agreed order):**
-1. **1.10** – repeating tasks, tasks on repeating events per repeat, *Track as task* for repeats.
-2. Later: reminders and notifications (README roadmap), then the "Other ideas".
+1. **1.10** – reminders (PR open; the maintainer tests on real devices after the release).
+2. **1.11** – repeating tasks, tasks on repeating events per repeat, *Track as task* for repeats. Design agreed (see
+   *Roadmap → 1.11*), three steps; **wait for the maintainer's go** before starting. Then the "Other ideas".
 3. Undecided: a progress log on events (see the roadmap note above; only if the maintainer asks).
 
-**Still to be tested by the maintainer on real devices** (only covered by the automated tests so far): creating a
+**Still to be tested by the maintainer on real devices** (only covered by the automated tests so far): **reminders**
+(system notifications on Windows/macOS incl. clicking one, the phone pop-up, missed ones after a restart, Google/Outlook
+reminders arriving on the phone); creating a
 Google/Outlook event with tasks in the new-event dialog (needs the real service to return the new id); moving events
 with tasks between Obsidian and Google; multi-day drag to create; tasks following a moved event; the sticky label of
 events that continue from the previous day; *Language of dates* with Obsidian in another language.
@@ -360,14 +385,14 @@ events that continue from the previous day; *Language of dates* with Obsidian in
 `forEvent` leaves it out, so it isn't one of the event's "2/5"). Title, day and time mirror the event (`followEvents` +
 `eventNowOf` in `store.ts`). Not drawn as a task block; the event gets `trackedMark` (tick circle, `ch-event-done`) in
 `views/shared.ts`. In task lists a click opens the event; its menu has done / open event / stop tracking only (no
-priority: not reachable by tapping). Off by default; not for repeats until 1.10.
+priority: not reachable by tapping). Off by default; not for repeats until 1.11.
 
 **Decisions from the maintainer (keep them):**
 - Subtasks on event tasks are shown in the event dialog (not forbidden). Event tasks stay separate tasks, **not**
   subtasks of a tracked event. Tasks of a deleted event are deleted with it (after asking).
 - Event tasks go to the default task list; no list picker in the event's quick add (clutter).
 - Timed events over several days: hour grid by default (like Outlook), all-day row as an option.
-- Details view = 1.9, built in steps; repeating moved to 1.10.
+- Details view = 1.9, built in steps; repeating moved to 1.10, then to 1.11 (reminders first).
 - Sideways bars: thin scrollbar + mouse wheel on desktop, swipe on phones – **no arrow buttons**.
 - UI tests run one at a time (no parallel runs). Testing happens after release, fixes go out as the next patch (no test builds).
 - Dates follow Obsidian's language by default; the plugin's own words stay English (translating the plugin is not planned).

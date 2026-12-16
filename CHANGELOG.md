@@ -16,6 +16,11 @@ Bugs that are known but not fixed yet are listed under **Known bugs**, so nothin
 
 Details of earlier versions are in the GitHub releases and pull requests. Recent highlights:
 
+- **1.10.0** – **Reminders for events:** a *Reminder* field in the event dialog; a system notification on the computer
+  (click opens the event), a pop-up in Obsidian on the phone (*Open*, *Snooze 5 min*, *Dismiss*); missed reminders shown
+  on the next start. Google / Outlook reminders are saved there too, so the phone's calendar app notifies even when
+  Obsidian is closed. New settings tab *Reminders* (per-device switch, notification or pop-up, *Test*, default reminders,
+  one reminder per ICS subscription).
 - **1.9.5** – Unlocking the calendar always asks first (lock icon, ribbon menu and command).
 - **1.9.4** – More things you can turn off: *Create note for tasks* and *Notes and descriptions on subtasks* (separate,
   the subtask part off by default), *Tasks on events*, and *Customize automatic lists* (own order by dragging, hide with

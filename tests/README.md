@@ -6,7 +6,7 @@ Two automated test suites. Neither needs Obsidian, a real phone, or real Google 
 npm test            # build + both suites
 npm run test:sync   # sign-in (OAuth/PKCE) and Google / Outlook connectors – Node only
 npm run test:ui     # views, dialogs, settings, touch gestures – headless Chromium
-npm run test:ui -- tasks    # one topic file (see below): data, calendar, calendartasks, details, events, sidebar, settings, pickers, tasks
+npm run test:ui -- tasks    # one topic file (see below): data, calendar, calendartasks, details, events, reminders, sidebar, settings, pickers, tasks
 npm run test:ui -- mobile   # only UI tests whose name contains "mobile"
 ```
 
@@ -25,7 +25,8 @@ The downloaded test browser is kept in GitHub's Actions cache between runs (not 
   - token errors without leaked secrets;
   - no tokens sent to non-provider hosts or over plain http;
   - one retry with a refreshed token after a 401;
-  - Google and Graph event mapping (time zones, all-day, series instances, cancelled);
+  - Google and Graph event mapping (time zones, all-day, series instances, cancelled, reminders);
+  - which reminders are due (once only, missed while closed, snoozed, older than a day) and their wording;
   - request bodies (RRULE / Graph recurrence) and the `If-Match` ETag on update and delete.
 - `obsidian-mock.ts` is a tiny stand-in for `requestUrl` / `Platform`.
 
@@ -50,6 +51,7 @@ The downloaded test browser is kept in GitHub's Actions cache between runs (not 
   | `pickers.cjs` | own date/time pickers, dialog focus rules (tablet keyboard bugs) |
   | `tasks.cjs` | Tasks page, task dialog, lists, completed tasks, tasks sidebar, notes for tasks and subtasks (1.9.3) |
   | `details.cjs` | 1.9: details view of events and tasks, *Edit notes*, the *Clicking opens* setting, right-click entries, the progress log of tasks (1.9.2), subtask descriptions and notes in the details view (1.9.3) |
+  | `reminders.cjs` | 1.10: the Reminder field in the event dialog, Google reminders, system notification / pop-up (desktop, mobile), missed and snoozed reminders, ICS reminders, the Reminders settings tab. Reminders don't run by themselves in the tests: they call `plugin.reminders.check(now)` |
   | `calendartasks.cjs` | 1.8: tasks on events ("2/5"), linked notes on events, tasks in the calendar (blocks, day counter, drag), *Tasks today* |
 
   Add new tests to the matching file. Make a new file only for a genuinely new topic; it's picked up automatically.

@@ -10,7 +10,7 @@ import { eventExtras } from "../views/eventExtras";
 import { attachDraft, draftExtras, draftHasContent, EventDraft } from "../views/eventDraft";
 import { eventNowOf } from "../store";
 import { defaultReminder, EventForm, EventModalInit, formForNew, formFromLocal, formFromRemote, LocalEventData } from "./eventForm";
-import { reminderOptions } from "../reminders/options";
+import { reminderDropdown, reminderLabel } from "../reminders/options";
 
 /** Create / edit an event: a local one, or one in a connected Google / Outlook calendar. */
 export class EventModal extends Modal {
@@ -154,8 +154,8 @@ export class EventModal extends Modal {
 		if (this.plugin.settings.remindersEnabled) {
 			new Setting(contentEl).setName("Reminder").setClass("ch-reminder-row").addDropdown((d) => {
 				this.reminderSelect = d.selectEl;
-				d.addOptions(reminderOptions(this.f.reminder)).setValue(String(this.f.reminder)).onChange((v) => {
-					this.f.reminder = Number(v);
+				reminderDropdown(d, this.f.reminder, (v) => {
+					this.f.reminder = v;
 					this.reminderTouched = true;
 				});
 			});
@@ -222,7 +222,7 @@ export class EventModal extends Modal {
 		this.f.reminder = minutes;
 		const sel = this.reminderSelect;
 		if (!sel) return;
-		if (!sel.querySelector(`option[value="${minutes}"]`)) sel.createEl("option", { value: String(minutes), text: reminderOptions(minutes)[String(minutes)] });
+		if (!sel.querySelector(`option[value="${minutes}"]`)) sel.createEl("option", { value: String(minutes), text: reminderLabel(minutes) });
 		sel.value = String(minutes);
 	}
 

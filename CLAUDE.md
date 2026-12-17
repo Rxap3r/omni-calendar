@@ -321,7 +321,11 @@ CSS is in `styles.css`. Every class is prefixed `ch-`, and it uses Obsidian CSS 
     `defaultReminder` (10 min), `defaultReminderAllDay` (none), `remindRemote`, ICS rows, *Test* button. All-day reminders
     count from midnight (as in Google/Outlook).
   - The UI tests stop the timer (`entry.ts`) and call `plugin.reminders.check(now)` themselves (`specs/reminders.cjs`).
-  - Not built (ideas): several reminders per event, reminders for tasks, a bell on event chips.
+  - 1.10.1 also: the pop-up only closes through its buttons (click on the box stops propagation – Obsidian closes notices
+    on any click); *Snooze…* → 5/10/15 min (`SNOOZE_CHOICES`) in place; ticked-off tracked events don't remind
+    (`tickedOff`); dropdowns use `reminderDropdown()` (an ordered list – `addOptions({...})` put "-1" = *No reminder* last);
+    bell `reminderMark()` in `views/shared.ts` (month chips, week/day, agenda; not the mini calendar; setting `reminderBell`).
+  - Not built (ideas): several reminders per event, reminders for tasks.
 - Other ideas are in the README roadmap.
 
 ## Where we stopped (keep this section up to date at the end of a session)

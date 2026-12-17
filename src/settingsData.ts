@@ -58,6 +58,7 @@ export function normalizePluginData(loaded: Partial<PluginData> | null | undefin
 	// Reminders (1.10).
 	if (typeof settings.remindersEnabled !== "boolean") settings.remindersEnabled = DEFAULT_SETTINGS.remindersEnabled;
 	if (typeof settings.remindRemote !== "boolean") settings.remindRemote = DEFAULT_SETTINGS.remindRemote;
+	if (typeof settings.reminderBell !== "boolean") settings.reminderBell = DEFAULT_SETTINGS.reminderBell;
 	// Migration 1.10.0 → 1.10.1: reminderStyle (default "system") → reminderDisplay (default "both"). In 1.10.0 a blocked
 	// system notification showed nothing at all, so "system" becomes "both"; a chosen pop-up stays a pop-up.
 	if (stored?.reminderStyle && !stored.reminderDisplay) settings.reminderDisplay = stored.reminderStyle === "popup" ? "popup" : "both";

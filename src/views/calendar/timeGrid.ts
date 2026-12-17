@@ -5,7 +5,7 @@ import {
 	startOfWeek, toDateKey,
 } from "../../dateUtils";
 import { EventModal } from "../../modals/EventModal";
-import { createChip, occurrenceMenu, openOccurrence, spansDays, taskHint, timeRangeForDay, tooltip, trackedMark } from "../shared";
+import { createChip, occurrenceMenu, openOccurrence, reminderMark, spansDays, taskHint, timeRangeForDay, tooltip, trackedMark } from "../shared";
 import { CalendarHost } from "./host";
 import { HOUR_HEIGHT, HSCROLL_GUTTER, layoutColumns, minutesAt } from "./layout";
 import { dayTaskCounter, taskBlock, TaskSlot, timedTaskSlots } from "./tasks";
@@ -168,6 +168,7 @@ function eventBlock(
 	const label = segStart > occ.start ? el.createDiv({ cls: "ch-tg-event-label" }) : el;
 	if (label !== el) el.addClass("ch-tg-continues");
 	const title = label.createDiv({ cls: "ch-tg-event-title", text: occ.title });
+	reminderMark(plugin, title, occ);
 	taskHint(plugin, title, occ);
 	trackedMark(plugin, el, occ, title);
 	label.createDiv({

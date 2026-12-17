@@ -12,6 +12,7 @@ test("desktop: new event gets the default reminder, all-day switches it, saved w
 	await page.waitForTimeout(100);
 	const sel = ".ch-reminder-row select";
 	eq(await page.$eval(sel, (s) => s.value), "15", "default reminder for timed events");
+	eq(await page.$eval(sel, (s) => s.options[0].text), "No reminder", "'No reminder' first in the list");
 	// All day: the all-day default, and back.
 	await page.locator(".setting-item", { hasText: "All day" }).locator("input[type=checkbox], .checkbox-container").first().click();
 	eq(await page.$eval(sel, (s) => s.value), "1440", "all-day default");
@@ -140,7 +141,15 @@ test("mobile: pop-up with Open, Snooze and Dismiss; missed ones shown on start",
 	eq(await pop.count(), 1, "missed reminder shown");
 	expect((await pop.textContent()).includes("Design review") && (await pop.textContent()).includes("Started 5 minutes ago"), await pop.textContent());
 	await shot(page, "reminder-popup-mobile");
+	// A tap on the text doesn't close it; only the buttons do.
+	await pop.locator(".ch-reminder-title").click();
+	eq(await pop.count(), 1, "tap on the text: still open");
 	await pop.locator("button", { hasText: "Snooze" }).click();
+	eq(await pop.locator("button").allTextContents(), ["5 min", "10 min", "15 min", "Back"], "snooze choices");
+	await pop.locator("button", { hasText: "Back" }).click();
+	eq(await pop.locator("button").allTextContents(), ["Open", "Snooze…", "Dismiss"], "back");
+	await pop.locator("button", { hasText: "Snooze" }).click();
+	await pop.locator("button", { hasText: /^5 min$/ }).click();
 	eq(await pop.count(), 0, "snoozed: closed");
 	// Snooze is counted from the clock (frozen at 10:00): back at 10:05.
 	await page.evaluate((t) => plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()), at(10, 4));
@@ -221,6 +230,52 @@ test("desktop: reminders start with Obsidian even when another start-up step han
 	});
 	await settle(page);
 	eq(await page.locator(".ch-reminder-status").textContent(), "Last check 10:00 · Next reminder: “Gym”, tomorrow 18:00", "status line");
+});
+
+test("desktop: 15-minute snooze; a ticked-off tracked event doesn't remind", {}, async ({ page }) => {
+	await page.evaluate(() => {
+		window.__Platform.isDesktopApp = false;
+		plugin.store.events.find((x) => x.title === "Gym").reminder = 10;
+		plugin.store.events.find((x) => x.title === "Design review").reminder = 0;
+	});
+	const check = (t) => page.evaluate((t) => plugin.reminders.check(new Date(2026, 10, t[2], t[0], t[1]).getTime()), t);
+	await check(at(10, 0));
+	const pop = page.locator(".ch-reminder", { hasText: "Design review" });
+	await pop.locator("button", { hasText: "Snooze" }).click();
+	await pop.locator("button", { hasText: "15 min" }).click();
+	await check(at(10, 14));
+	eq(await pop.count(), 0, "not before 15 minutes");
+	await check(at(10, 15));
+	eq(await pop.count(), 1, "back after 15 minutes");
+	// Gym tracked as a task and ticked off: no reminder.
+	await page.evaluate(async () => {
+		const e = plugin.store.events.find((x) => x.title === "Gym");
+		await plugin.tasks.setTracked(`local:${e.id}`, { title: "Gym", day: "2026-11-15", start: "18:00", end: "19:30" }, true);
+		const t = plugin.tasks.tracked(`local:${e.id}`); t.done = true;
+	});
+	await check(at(17, 50, 15));
+	eq(await page.locator(".ch-reminder", { hasText: "Gym" }).count(), 0, "ticked off: quiet");
+});
+
+test("desktop: bell on events with a reminder; setting hides it; none on past events", {}, async ({ page }) => {
+	await page.evaluate(() => {
+		plugin.store.events.find((x) => x.title === "Gym").reminder = 10;
+		plugin.store.events.find((x) => x.title === "Standup").reminder = 5; // repeats; today's 09:00 is past
+		view.goTo(new Date(2026, 10, 14), "week");
+	});
+	await settle(page);
+	eq(await page.locator(".ch-tg-event", { hasText: "Gym" }).locator(".ch-reminder-mark").count(), 1, "bell on Gym");
+	eq(await page.locator(".ch-tg-event", { hasText: "Overlapping call" }).locator(".ch-reminder-mark").count(), 0, "no reminder, no bell");
+	const standups = await page.locator(".ch-tg-event", { hasText: "Standup" }).evaluateAll((els) => els.map((e) => !!e.querySelector(".ch-reminder-mark")));
+	eq(standups[0], false, "no bell on today's 09:00 repeat (already over)");
+	expect(standups.includes(true), "bell on future repeats");
+	await shot(page, "reminder-bell-week");
+	await page.evaluate(() => { view.goTo(new Date(2026, 10, 14), "month"); });
+	await settle(page);
+	eq(await page.locator(".ch-chip", { hasText: "Gym" }).locator(".ch-reminder-mark").count(), 1, "bell in month view");
+	await page.evaluate(() => { plugin.settings.reminderBell = false; plugin.store.notify(); });
+	await settle(page);
+	eq(await page.locator(".ch-reminder-mark").count(), 0, "setting off: no bells");
 });
 
 test("desktop: Reminders settings tab", {}, async ({ page }) => {

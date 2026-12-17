@@ -1,6 +1,6 @@
 import { Setting } from "obsidian";
 import { SettingsContext } from "./controls";
-import { reminderOptions } from "../reminders/options";
+import { reminderDropdown } from "../reminders/options";
 import { CalendarOccurrence } from "../types";
 import { dayDiff, formatDate, formatTime, MS_MIN, startOfDay } from "../dateUtils";
 
@@ -48,13 +48,23 @@ export function remindersTab(ctx: SettingsContext, el: HTMLElement) {
 			})
 		);
 
+	new Setting(el)
+		.setName("Bell on events with a reminder")
+		.setDesc("A small 🔔 after the title in the calendar (month, week, day, agenda), for events that haven't ended yet.")
+		.addToggle((t) =>
+			t.setValue(s.reminderBell).onChange(async (v) => {
+				s.reminderBell = v;
+				await ctx.save();
+			})
+		);
+
 	new Setting(el).setName("New events").setHeading();
 	new Setting(el)
 		.setName("Default reminder")
 		.setDesc("For new events with a time. Can be changed in each event.")
 		.addDropdown((d) =>
-			d.addOptions(reminderOptions(s.defaultReminder)).setValue(String(s.defaultReminder)).onChange(async (v) => {
-				s.defaultReminder = Number(v);
+			reminderDropdown(d, s.defaultReminder, async (v) => {
+				s.defaultReminder = v;
 				await ctx.save();
 			})
 		);
@@ -62,8 +72,8 @@ export function remindersTab(ctx: SettingsContext, el: HTMLElement) {
 		.setName("Default reminder for all-day events")
 		.setDesc("Counted from midnight at the start of the day: “At the start” reminds at 00:00, “1 day before” at 00:00 the day before.")
 		.addDropdown((d) =>
-			d.addOptions(reminderOptions(s.defaultReminderAllDay)).setValue(String(s.defaultReminderAllDay)).onChange(async (v) => {
-				s.defaultReminderAllDay = Number(v);
+			reminderDropdown(d, s.defaultReminderAllDay, async (v) => {
+				s.defaultReminderAllDay = v;
 				await ctx.save();
 			})
 		);
@@ -85,8 +95,7 @@ export function remindersTab(ctx: SettingsContext, el: HTMLElement) {
 			.setDesc("Subscription (read-only): one reminder for all of its events.")
 			.setClass("ch-ics-reminder")
 			.addDropdown((d) =>
-				d.addOptions(reminderOptions(src.reminder)).setValue(String(src.reminder ?? -1)).onChange(async (v) => {
-					const n = Number(v);
+				reminderDropdown(d, src.reminder, async (n) => {
 					if (n >= 0) src.reminder = n;
 					else delete src.reminder;
 					await ctx.save();

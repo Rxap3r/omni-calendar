@@ -234,6 +234,8 @@ export interface OmniCalendarSettings {
 	 * be blocked by the computer without Obsidian knowing). Phones always get the pop-up.
 	 */
 	reminderDisplay: "system" | "popup" | "both";
+	/** A small bell after the title of events with a reminder (calendar views, not the mini calendar). */
+	reminderBell: boolean;
 	/** @deprecated 1.10.0, default "system"; migrated into reminderDisplay on load. */
 	reminderStyle?: "system" | "popup" | "both";
 	/** @deprecated replaced by sidebarView (migrated on load). */

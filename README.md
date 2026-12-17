@@ -201,7 +201,9 @@ Omni Calendar can remind you before an event starts (new in 1.10).
 
 **Setting a reminder:** the event dialog has a **Reminder** field: *No reminder*, *At the start*, 5 / 10 / 15 / 30 minutes,
 1 or 2 hours, 1 or 2 days, or 1 week before. New events start with the **default reminder** (*Settings → Omni Calendar →
-Reminders*, 10 minutes before; none for all-day events). The details view shows it as "🔔 10 minutes before".
+Reminders*, 10 minutes before; none for all-day events). The details view shows it as "🔔 10 minutes before", and a
+small 🔔 after the title in the calendar marks events that will still remind you (*Bell on events with a reminder* turns
+it off). An event tracked as a task that you've ticked off doesn't remind you any more.
 
 **How you are reminded:**
 
@@ -210,8 +212,9 @@ Reminders*, 10 minutes before; none for all-day events). The details view shows 
   You can choose only one of them in *Settings → Omni Calendar → Reminders → How to remind on the computer*. If system
   notifications are blocked, the pop-up is always shown. The **Test** button next to it shows a test reminder and tells
   you if the computer blocks notifications from Obsidian.
-- **On the phone:** a **pop-up inside Obsidian**, with *Open*, *Snooze 5 min* and *Dismiss*. Obsidian doesn't let plugins
-  send phone notifications or run in the background, so this only works while Obsidian is open.
+- **On the phone:** a **pop-up inside Obsidian**, with *Open*, *Snooze…* (5, 10 or 15 minutes) and *Dismiss*. It only
+  closes with these buttons. Obsidian doesn't let plugins send phone notifications or run in the background, so this only
+  works while Obsidian is open.
 - **Google and Outlook events:** the reminder is also **saved in Google or Outlook**. Your phone's calendar app (Google
   Calendar, Outlook) then sends a **real phone notification**, even when Obsidian is closed. Reminders you set in Google or
   Outlook show up in Omni Calendar too. If you'd rather only get the notification from Google / Outlook, turn off
@@ -668,6 +671,7 @@ The settings are split into six tabs. Longer explanations sit in collapsible **�
 | **Reminders** | Reminders | Main switch. Off hides the reminder field and nothing is announced; set reminders are kept |
 | | Remind me on this device | On by default. Only changes the device you're on, e.g. to stop a second computer from reminding you too. Below it: the last check and the next reminder |
 | | How to remind on the computer | *Both* (default: system notification + pop-up in Obsidian), *System notification only*, or *Pop-up in Obsidian only*. **Test** shows a test reminder and says if notifications are blocked. Phones always use the pop-up |
+| | Bell on events with a reminder | A small 🔔 after the title in month, week, day and agenda (on by default; not on past events) |
 | | Default reminder | For new events with a time (default 10 minutes before) |
 | | Default reminder for all-day events | For new all-day events (default none), counted from midnight |
 | | Google and Outlook events | Also remind in Obsidian about Google / Outlook events (on by default). Their reminders also come from Google / Outlook itself |

@@ -1,4 +1,5 @@
 import { Menu, setIcon } from "obsidian";
+import { reminderLabel } from "../reminders/options";
 import { deleteEvent } from "../modals/confirmations";
 import { eventTasksOn } from "../tasks";
 import type OmniCalendarPlugin from "../main";
@@ -139,6 +140,7 @@ export function createChip(
 		chip.createSpan({ cls: "ch-chip-time", text: opts.day ? timeRangeForDay(occ, opts.day, plugin.settings.use24h) : formatTime(occ.start, plugin.settings.use24h) });
 	}
 	chip.createSpan({ cls: "ch-chip-title", text: occ.title });
+	reminderMark(plugin, chip, occ);
 	taskHint(plugin, chip, occ);
 	trackedMark(plugin, chip, occ);
 	// Multi-day event in the all-day row: its whole span on a second line, so it never reads like "09:00–10:00" each day.
@@ -194,6 +196,15 @@ export function trackedMark(plugin: OmniCalendarPlugin, el: HTMLElement, occ: Ca
 		void toggleDone(plugin, t);
 	});
 	into.prepend(cb);
+}
+
+/** A small bell after the title of an event that will still remind (setting "Bell on events with a reminder"). */
+export function reminderMark(plugin: OmniCalendarPlugin, into: HTMLElement, occ: CalendarOccurrence) {
+	const s = plugin.settings;
+	if (!s.remindersEnabled || !s.reminderBell || occ.reminder === undefined || occ.end < new Date()) return;
+	if (occ.remote && !s.remindRemote) return;
+	const bell = into.createSpan({ cls: "ch-reminder-mark", attr: { "aria-label": reminderLabel(occ.reminder) } });
+	setIcon(bell, "bell");
 }
 
 /** The small "☑ 2/5" progress of an event's tasks (nothing when it has none, or tasks are off). */

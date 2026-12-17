@@ -195,7 +195,9 @@ function testReminders() {
   ok(Object.keys(pr.fired).join() === "b", "reminders: old entries pruned");
   ok(whenText(occ("x", 10, 30), now) === "In 10 minutes" && whenText(occ("x", 0, 30), now) === "Now" && whenText(occ("x", -5, 30), now) === "Started 5 minutes ago" && whenText(occ("x", 90, 30), now) === "In 1 hour", "reminders: when text");
   ok(reminderLabel(undefined) === "No reminder" && reminderLabel(0) === "At the start" && reminderLabel(90) === "1 hour 30 minutes before" && reminderLabel(1440) === "1 day before" && leadTime(10080) === "1 week", "reminders: labels");
-  ok(Object.keys(reminderOptions(20)).includes("20") && !Object.keys(reminderOptions()).includes("20"), "reminders: unusual value (from Google) offered too");
+  const keys = (o: [string, string][]) => o.map((x) => x[0]);
+  ok(keys(reminderOptions(20)).includes("20") && !keys(reminderOptions()).includes("20"), "reminders: unusual value (from Google) offered too");
+  ok(reminderOptions()[0][1] === "No reminder" && reminderOptions()[1][1] === "At the start", "reminders: 'No reminder' comes first");
 }
 
 (async () => {

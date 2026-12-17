@@ -5,14 +5,16 @@ import { addDays, dayDiff, formatDate, formatTimeRange, MS_DAY, MS_MIN, startOfD
 import { openOccurrence } from "../views/shared";
 import { DueReminder, dueReminders, MAX_MISSED_MS, pruneState, ReminderState, reminderTime, whenText } from "./due";
 import { errorMessage } from "../util";
+import { eventKey } from "../eventLinks";
 
 /** Per-device storage keys (Obsidian's local storage, not data.json, which syncs between devices). */
 const STATE_KEY = "omni-calendar-reminders";
 const DEVICE_OFF_KEY = "omni-calendar-reminders-off";
 /** How often reminders are checked. */
 const TICK_MS = 20 * 1000;
-/** Snooze length of the pop-up's "Snooze" button. */
-export const SNOOZE_MINUTES = 5;
+/** Snooze lengths offered by the pop-up's "Snooze…" button (minutes); the first is the default. */
+export const SNOOZE_CHOICES = [5, 10, 15];
+export const SNOOZE_MINUTES = SNOOZE_CHOICES[0];
 /** Reminders can be set up to 4 weeks ahead (Google's limit), so events that far ahead are looked at. */
 const LOOK_AHEAD_MS = 28 * MS_DAY + MS_DAY;
 /**
@@ -128,7 +130,13 @@ export class ReminderService {
 	private candidates(now: number): CalendarOccurrence[] {
 		const remote = this.plugin.settings.remindRemote;
 		return this.plugin.store.getOccurrences(new Date(now - MAX_MISSED_MS), new Date(now + LOOK_AHEAD_MS))
-			.filter((o) => o.reminder !== undefined && (remote || !o.remote));
+			.filter((o) => o.reminder !== undefined && (remote || !o.remote) && !this.tickedOff(o));
+	}
+
+	/** An event tracked as a task ("Track as task") that is already ticked off doesn't remind any more. */
+	private tickedOff(occ: CalendarOccurrence): boolean {
+		if (!this.plugin.settings.tasksEnabled || occ.recurring) return false;
+		return !!this.plugin.tasks?.tracked(eventKey(occ))?.done;
 	}
 
 	private announce(due: DueReminder[], now: number) {
@@ -181,19 +189,31 @@ export class ReminderService {
 		head.createSpan({ cls: "ch-reminder-title", text: d.occ.title });
 		box.createDiv({ cls: "ch-reminder-when", text: this.bodyText(d.occ, now) });
 		const buttons = box.createDiv({ cls: "ch-reminder-buttons" });
-		// A click anywhere on the pop-up closes it (Obsidian); the buttons act first.
 		const notice = new Notice(frag, 0);
-		const button = (text: string, cls: string, act: () => void) => {
+		// Obsidian closes a notice wherever it's clicked; a reminder only closes through its buttons, so a slip of the
+		// finger doesn't lose it.
+		box.addEventListener("click", (e) => e.stopPropagation());
+		const button = (text: string, cls: string, act: () => void, close = true) => {
 			const b = buttons.createEl("button", { text, cls });
 			b.addEventListener("click", (e) => {
 				e.stopPropagation();
 				act();
-				notice.hide();
+				if (close) notice.hide();
 			});
 		};
-		button("Open", "ch-reminder-open mod-cta", () => openOccurrence(this.plugin, d.occ));
-		button(`Snooze ${SNOOZE_MINUTES} min`, "ch-reminder-snooze", () => this.snooze(d.id));
-		button("Dismiss", "ch-reminder-dismiss", () => undefined);
+		const main = () => {
+			buttons.empty();
+			button("Open", "ch-reminder-open mod-cta", () => openOccurrence(this.plugin, d.occ));
+			button("Snooze…", "ch-reminder-snooze", snoozeChoices, false);
+			button("Dismiss", "ch-reminder-dismiss", () => undefined);
+		};
+		// "Snooze…" shows how long, in place of the buttons.
+		const snoozeChoices = () => {
+			buttons.empty();
+			for (const m of SNOOZE_CHOICES) button(`${m} min`, "ch-reminder-snooze-choice", () => this.snooze(d.id, m));
+			button("Back", "ch-reminder-back", main, false);
+		};
+		main();
 	}
 
 	/** "In 10 minutes · 10:00 – 11:00 · Room 3", or "Tomorrow · All day" for all-day events. */

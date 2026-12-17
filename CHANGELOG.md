@@ -14,6 +14,12 @@ Bugs that are known but not fixed yet are listed under **Known bugs**, so nothin
 - On the computer, reminders now show **both** a system notification and a pop-up in Obsidian by default, in case the
   computer hides the notification (e.g. *Do not disturb*). *Test* tells you if the computer blocks notifications from
   Obsidian. You can still choose *System notification only* or *Pop-up in Obsidian only*.
+- The reminder pop-up only closes with its buttons, so a tap on its text doesn't lose the reminder.
+- **Snooze…** in the pop-up offers 5, 10 or 15 minutes.
+- An event tracked as a task that you've already ticked off no longer reminds you.
+- In the Reminder list, *No reminder* is now at the top (it was at the bottom).
+- A small 🔔 after the title shows which events have a reminder (month, week, day and agenda; not on past events).
+  Turn it off in *Settings → Reminders → Bell on events with a reminder*.
 
 ## Known bugs
 

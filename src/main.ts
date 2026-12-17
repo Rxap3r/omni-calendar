@@ -57,22 +57,26 @@ export default class OmniCalendarPlugin extends Plugin {
 		this.registerEvent(this.store.on("changed", () => void this.tasks.followEvents()));
 
 		this.app.workspace.onLayoutReady(async () => {
-			await this.store.loadCached();
-			if (this.firstRun) {
-				this.settings.sidebarView = "mini";
-			} else if (this.sidebarViewUnset) {
-				// Upgrading from an older version: adopt whatever is in the sidebar now.
-				this.settings.sidebarView = this.sidebar.actualView();
+			// Reminders first, so nothing in the start-up below (sidebar, downloads) can keep them from running (1.10.1).
+			this.reminders.start();
+			// A problem in one start-up step must not keep the later ones (downloads, refresh timer) from running.
+			try {
+				await this.store.loadCached();
+				if (this.firstRun) {
+					this.settings.sidebarView = "mini";
+				} else if (this.sidebarViewUnset) {
+					// Upgrading from an older version: adopt whatever is in the sidebar now.
+					this.settings.sidebarView = this.sidebar.actualView();
+				}
+				await this.persist();
+				await this.sidebar.apply(false);
+				await this.sidebar.applyTasks(false);
+			} catch (e) {
+				console.error("Omni Calendar: start-up step failed", e);
 			}
-			await this.persist();
-			await this.sidebar.apply(false);
-			await this.sidebar.applyTasks(false);
 			// From now on keep the settings in sync when the user closes or drags our sidebar views.
 			this.registerEvent(this.app.workspace.on("layout-change", () => this.sidebar.syncSetting()));
-			// Reminders start once Google / Outlook events are loaded (or after a minute when offline), so reminders
-			// missed while Obsidian was closed are found for them too.
-			const loaded = this.store.refreshAll();
-			void Promise.race([loaded, new Promise((r) => window.setTimeout(r, MS_MIN))]).then(() => this.reminders.start());
+			void this.store.refreshAll();
 			this.scheduleRefresh();
 			// Automatic clean-up of completed tasks (if turned on): now and every few hours.
 			void this.cleanUpDoneTasks();

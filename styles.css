@@ -926,3 +926,9 @@
 	height: auto;
 	min-height: 28px;
 }
+.ch-reminder-status {
+	padding: 0 0 var(--size-4-3);
+}
+.ch-reminder-status.mod-warning {
+	color: var(--text-warning);
+}

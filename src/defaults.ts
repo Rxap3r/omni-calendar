@@ -50,7 +50,7 @@ export const DEFAULT_SETTINGS: OmniCalendarSettings = {
 	defaultReminder: 10,
 	defaultReminderAllDay: -1,
 	remindRemote: true,
-	reminderStyle: "system",
+	reminderDisplay: "both",
 	notesFolder: "Calendar",
 	noteTemplate: DEFAULT_NOTE_TEMPLATE,
 	taskNoteTemplate: DEFAULT_TASK_NOTE_TEMPLATE,

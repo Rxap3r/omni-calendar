@@ -3,7 +3,8 @@ import type OmniCalendarPlugin from "../main";
 import { CalendarOccurrence } from "../types";
 import { addDays, dayDiff, formatDate, formatTimeRange, MS_DAY, MS_MIN, startOfDay } from "../dateUtils";
 import { openOccurrence } from "../views/shared";
-import { DueReminder, dueReminders, MAX_MISSED_MS, pruneState, ReminderState, whenText } from "./due";
+import { DueReminder, dueReminders, MAX_MISSED_MS, pruneState, ReminderState, reminderTime, whenText } from "./due";
+import { errorMessage } from "../util";
 
 /** Per-device storage keys (Obsidian's local storage, not data.json, which syncs between devices). */
 const STATE_KEY = "omni-calendar-reminders";
@@ -14,6 +15,11 @@ const TICK_MS = 20 * 1000;
 export const SNOOZE_MINUTES = 5;
 /** Reminders can be set up to 4 weeks ahead (Google's limit), so events that far ahead are looked at. */
 const LOOK_AHEAD_MS = 28 * MS_DAY + MS_DAY;
+/**
+ * After starting, "missed while Obsidian was closed" keeps counting from the last check before the start for this long,
+ * so Google / Outlook events (downloaded after the start) still find the reminders that were missed.
+ */
+const START_GRACE_MS = 2 * MS_MIN;
 
 /**
  * Reminders (1.10): announces events shortly before they start – a system notification on the computer, a pop-up
@@ -24,6 +30,10 @@ export class ReminderService {
 	private state: ReminderState;
 	private timer: number | null = null;
 	private stopped = false;
+	private graceUntil = 0;
+	/** For the status line in the settings: when the last check ran, and what went wrong in it. */
+	lastRun: number | null = null;
+	lastError: string | null = null;
 
 	constructor(private plugin: OmniCalendarPlugin) {
 		this.state = this.load();
@@ -32,6 +42,7 @@ export class ReminderService {
 	/** Start checking (on layout ready). */
 	start() {
 		if (this.stopped || this.timer !== null) return;
+		this.graceUntil = Date.now() + START_GRACE_MS;
 		this.timer = window.setInterval(() => this.tick(), TICK_MS);
 		this.plugin.registerInterval(this.timer);
 		// Waking up from sleep: check right away instead of waiting for the next tick.
@@ -76,19 +87,35 @@ export class ReminderService {
 	/** Look for due reminders and announce them. `now` can be given by tests. */
 	check(now = Date.now()) {
 		const s = this.plugin.settings;
-		const active = s.remindersEnabled && this.onThisDevice;
-		if (active) {
-			const occs = this.candidates(now).filter((o) => s.remindRemote || !o.remote);
-			const due = dueReminders(occs, this.state, now);
-			for (const d of due) {
-				this.state.fired[d.id] = d.at;
-				delete this.state.snoozed[d.id];
+		this.lastRun = now;
+		// A problem in one check (e.g. a calendar that can't be read) must not stop the next ones.
+		try {
+			if (s.remindersEnabled && this.onThisDevice) {
+				const due = dueReminders(this.candidates(now), this.state, now);
+				for (const d of due) {
+					this.state.fired[d.id] = d.at;
+					delete this.state.snoozed[d.id];
+				}
+				if (due.length) this.announce(due, now);
 			}
-			if (due.length) this.announce(due, now);
+			this.lastError = null;
+		} catch (e) {
+			this.lastError = errorMessage(e);
+			console.error("Omni Calendar: reminder check failed", e);
 		}
 		this.state = pruneState(this.state, now);
-		this.state.lastCheck = now;
+		if (now >= this.graceUntil) this.state.lastCheck = now;
 		this.save();
+	}
+
+	/** The next reminder to come (for the settings' status line), or null. */
+	nextReminder(now = Date.now()): { occ: CalendarOccurrence; at: number } | null {
+		let next: { occ: CalendarOccurrence; at: number } | null = null;
+		for (const occ of this.candidates(now)) {
+			const at = reminderTime(occ);
+			if (at !== null && at > now && (!next || at < next.at)) next = { occ, at };
+		}
+		return next;
 	}
 
 	/** Announce `id` again in a few minutes. */
@@ -99,30 +126,45 @@ export class ReminderService {
 
 	/** Events whose reminder could be due now (the store only returns visible calendars). */
 	private candidates(now: number): CalendarOccurrence[] {
-		return this.plugin.store.getOccurrences(new Date(now - MAX_MISSED_MS), new Date(now + LOOK_AHEAD_MS)).filter((o) => o.reminder !== undefined);
+		const remote = this.plugin.settings.remindRemote;
+		return this.plugin.store.getOccurrences(new Date(now - MAX_MISSED_MS), new Date(now + LOOK_AHEAD_MS))
+			.filter((o) => o.reminder !== undefined && (remote || !o.remote));
 	}
 
 	private announce(due: DueReminder[], now: number) {
-		const style = this.plugin.settings.reminderStyle;
-		const system = Platform.isDesktopApp && style !== "popup" && this.systemNotifications(due, now);
-		// The pop-up inside Obsidian: always on phones, on the computer when chosen or when system notifications fail.
-		if (!system || style === "both") for (const d of due) this.popup(d, now);
+		const display = this.plugin.settings.reminderDisplay;
+		// The pop-up inside Obsidian: always on phones; on the computer unless "system notification only" is chosen.
+		const popup = !Platform.isDesktopApp || display !== "system";
+		if (popup) for (const d of due) this.popup(d, now);
+		if (!Platform.isDesktopApp || display === "popup") return;
+		// "System notification only": when the computer refuses it, the pop-up is shown after all.
+		for (const d of due) void this.systemNotification(d, now).then((shown) => {
+			if (!shown && !popup) this.popup(d, now);
+		});
 	}
 
-	/** System notifications (desktop). False when they can't be shown, so the pop-up is used instead. */
-	private systemNotifications(due: DueReminder[], now: number): boolean {
+	/**
+	 * One system notification (desktop). Resolves to false when it can't be shown: notifications not allowed (asked once
+	 * when the permission isn't decided yet), not supported, or an error from the system.
+	 */
+	private async systemNotification(d: DueReminder, now: number): Promise<boolean> {
 		const N = (window as unknown as { Notification?: typeof Notification }).Notification;
-		if (!N || N.permission === "denied") return false;
+		if (!N) return false;
 		try {
-			for (const d of due) {
-				const n = new N(d.occ.title, { body: this.bodyText(d.occ, now), tag: d.id, silent: false });
+			if (N.permission === "default") await N.requestPermission();
+			if (N.permission !== "granted") return false;
+			const n = new N(d.occ.title, { body: this.bodyText(d.occ, now), tag: d.id, silent: false });
+			return await new Promise<boolean>((resolve) => {
 				n.onclick = () => {
 					window.focus();
 					openOccurrence(this.plugin, d.occ);
 					n.close();
 				};
-			}
-			return true;
+				n.onerror = () => resolve(false);
+				n.onshow = () => resolve(true);
+				// Some systems never report "shown": no error within 3 s counts as shown.
+				window.setTimeout(() => resolve(true), 3000);
+			});
 		} catch {
 			return false;
 		}
@@ -194,9 +236,21 @@ export class ReminderService {
 	}
 
 	/** "Test" button in the settings: announce `occ` now, the way real reminders are announced. */
-	test(occ: CalendarOccurrence) {
+	async test(occ: CalendarOccurrence) {
 		const now = Date.now();
-		this.announce([{ id: occ.key, occ, at: now }], now);
+		const d = { id: occ.key, occ, at: now };
+		if (!Platform.isDesktopApp) {
+			this.popup(d, now);
+			return;
+		}
+		const display = this.plugin.settings.reminderDisplay;
+		if (display !== "system") this.popup(d, now);
+		if (display === "popup") return;
+		const shown = await this.systemNotification(d, now);
+		if (!shown && display === "system") this.popup(d, now);
+		new Notice(shown
+			? "A system notification was sent. If none appeared, notifications for Obsidian are turned off on this computer (Windows: Settings → System → Notifications; macOS: System Settings → Notifications → Obsidian), or “Do not disturb” is on."
+			: "This computer doesn't allow notifications from Obsidian, so reminders appear as a pop-up in Obsidian. To get system notifications, allow them for Obsidian in the computer's settings (Windows: Settings → System → Notifications; macOS: System Settings → Notifications → Obsidian).", 15000);
 	}
 
 	/** For tests. */

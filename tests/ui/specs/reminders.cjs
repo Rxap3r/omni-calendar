@@ -61,6 +61,7 @@ test("desktop: Google event – unchanged reminder left alone, changed one sent"
 test("desktop: system notification when due, only once; click opens the event", {}, async ({ page }) => {
 	await page.evaluate(() => {
 		window.__Platform.isDesktopApp = true;
+		plugin.settings.reminderDisplay = "system";
 		window.shown = [];
 		window.Notification = class { constructor(t, o) { this.t = t; this.o = o; window.shown.push(this); } close() {} };
 		window.Notification.permission = "granted";
@@ -69,7 +70,9 @@ test("desktop: system notification when due, only once; click opens the event", 
 	});
 	// Gym is tomorrow 18:00: due at 17:50.
 	eq(await page.evaluate((t) => { plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()); return window.shown.map((x) => x.t + " " + x.o.body); }, at(17, 49, 15)), [], "not yet");
-	const n = await page.evaluate((t) => { plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()); return window.shown.map((x) => [x.t, x.o.body]); }, at(17, 50, 15));
+	await page.evaluate((t) => plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()), at(17, 50, 15));
+	await settle(page);
+	const n = await page.evaluate(() => window.shown.map((x) => [x.t, x.o.body]));
 	eq(n.length, 1, "one notification");
 	eq(n[0][0], "Gym", "title");
 	expect(n[0][1].startsWith("In 10 minutes · 18:00 – 19:30"), `body: ${n[0][1]}`);
@@ -80,9 +83,37 @@ test("desktop: system notification when due, only once; click opens the event", 
 	eq(await page.$eval(".ch-title-input", (i) => i.value), "Gym", "click opens the event");
 });
 
+test("desktop: default shows notification and pop-up; asks for permission once; blocked notification falls back to the pop-up", {}, async ({ page }) => {
+	await page.evaluate(() => {
+		window.__Platform.isDesktopApp = true;
+		window.shown = []; window.asked = 0;
+		window.Notification = class { constructor(t) { window.shown.push(t); setTimeout(() => this.onshow?.(), 0); } close() {} };
+		window.Notification.permission = "default";
+		window.Notification.requestPermission = async () => { window.asked++; window.Notification.permission = "granted"; return "granted"; };
+		plugin.store.events.find((x) => x.title === "Gym").reminder = 10;
+	});
+	eq(await page.evaluate(() => plugin.settings.reminderDisplay), "both", "default: both");
+	await page.evaluate((t) => plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()), at(17, 50, 15));
+	await settle(page);
+	eq(await page.evaluate(() => [window.asked, window.shown.length]), [1, 1], "asked once, notification shown");
+	eq(await page.locator(".ch-reminder", { hasText: "Gym" }).count(), 1, "and the pop-up");
+	// "System notification only" but the system reports an error: the pop-up after all.
+	await page.evaluate(() => {
+		document.querySelector(".notice-container")?.remove();
+		plugin.settings.reminderDisplay = "system";
+		window.Notification = class { constructor() { setTimeout(() => this.onerror?.(), 0); } close() {} };
+		window.Notification.permission = "granted";
+		plugin.store.events.find((x) => x.title === "Design review").reminder = 0;
+	});
+	await page.evaluate((t) => plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()), at(10, 0));
+	await page.waitForTimeout(50);
+	eq(await page.locator(".ch-reminder", { hasText: "Design review" }).count(), 1, "error → pop-up");
+});
+
 test("desktop: pop-up when system notifications are blocked; turned off on this device = nothing", {}, async ({ page }) => {
 	await page.evaluate(() => {
 		window.__Platform.isDesktopApp = true;
+		plugin.settings.reminderDisplay = "system";
 		window.Notification = class { constructor() { throw new Error("no"); } };
 		window.Notification.permission = "denied";
 		plugin.store.events.find((x) => x.title === "Gym").reminder = 10;
@@ -92,6 +123,7 @@ test("desktop: pop-up when system notifications are blocked; turned off on this 
 	eq(await page.locator(".ch-reminder").count(), 0, "off on this device");
 	await page.evaluate((t) => { plugin.reminders.onThisDevice = true; }, 0);
 	await page.evaluate((t) => plugin.reminders.check(typeof t === "number" ? t : new Date(2026, 10, t[2], t[0], t[1]).getTime()), at(17, 52, 15));
+	await settle(page);
 	eq(await page.locator(".ch-reminder").count(), 1, "fallback pop-up");
 });
 
@@ -164,6 +196,31 @@ test("desktop: details view shows the reminder", {}, async ({ page }) => {
 	await page.locator(".ch-tg-event", { hasText: "Gym" }).click();
 	await settle(page);
 	eq(await page.locator(".ch-details-reminder").textContent(), "🔔 1 hour before", "reminder row");
+});
+
+test("desktop: reminders start with Obsidian even when another start-up step hangs; status line; 1.10.0 setting migrated", {}, async ({ page }) => {
+	const r = await page.evaluate(async () => {
+		// A fresh start where the sidebar step never finishes (1.10.0: reminders then never started).
+		const P = plugin.constructor;
+		const p2 = new P(plugin.app);
+		p2._data = { settings: { ...plugin.settings, reminderStyle: "system", reminderDisplay: undefined }, events: plugin.data.events, tasks: plugin.data.tasks };
+		delete p2._data.settings.reminderDisplay;
+		const origApply = Object.getPrototypeOf(plugin.sidebar).apply;
+		Object.getPrototypeOf(plugin.sidebar).apply = () => new Promise(() => {});
+		await p2.onload();
+		Object.getPrototypeOf(plugin.sidebar).apply = origApply;
+		const out = { started: p2.reminders.lastRun !== null, display: p2.settings.reminderDisplay, old: "reminderStyle" in p2.settings };
+		p2.reminders.stop();
+		return out;
+	});
+	eq(r, { started: true, display: "both", old: false }, "started first; system → both");
+	await page.evaluate(() => {
+		plugin.store.events.find((x) => x.title === "Gym").reminder = 0;
+		plugin.reminders.check();
+		const m = document.getElementById("main"); m.innerHTML = ""; tab.constructor.tab = "reminders"; tab.display(); m.appendChild(tab.containerEl);
+	});
+	await settle(page);
+	eq(await page.locator(".ch-reminder-status").textContent(), "Last check 10:00 · Next reminder: “Gym”, tomorrow 18:00", "status line");
 });
 
 test("desktop: Reminders settings tab", {}, async ({ page }) => {

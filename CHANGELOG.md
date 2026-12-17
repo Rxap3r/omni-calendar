@@ -4,9 +4,16 @@ Fixes and small changes are made on `dev-branch` right away and listed under **N
 They are released together when the maintainer asks for a release. At that point the section becomes the new version.
 Bugs that are known but not fixed yet are listed under **Known bugs**, so nothing gets lost between sessions.
 
-## Not released yet
+## Not released yet (1.10.1)
 
-- *(nothing yet)*
+- **Fixed: reminders of real events didn't appear** (only the *Test* button worked). The reminder check started only
+  after the rest of Obsidian's start-up had finished; when one of those steps got stuck, it never started. It now starts
+  first, and a problem in one check can't stop the next ones.
+- *Settings → Reminders* now shows whether reminders are running: the time of the last check and the next reminder
+  (or what went wrong).
+- On the computer, reminders now show **both** a system notification and a pop-up in Obsidian by default, in case the
+  computer hides the notification (e.g. *Do not disturb*). *Test* tells you if the computer blocks notifications from
+  Obsidian. You can still choose *System notification only* or *Pop-up in Obsidian only*.
 
 ## Known bugs
 

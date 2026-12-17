@@ -926,3 +926,20 @@
 	height: auto;
 	min-height: 28px;
 }
+.ch-reminder-status {
+	padding: 0 0 var(--size-4-3);
+}
+.ch-reminder-status.mod-warning {
+	color: var(--text-warning);
+}
+.ch-reminder-mark {
+	display: inline-flex;
+	align-items: center;
+	margin-left: 3px;
+	color: var(--text-faint);
+	vertical-align: middle;
+}
+.ch-reminder-mark svg {
+	width: 0.85em;
+	height: 0.85em;
+}

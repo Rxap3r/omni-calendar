@@ -229,8 +229,15 @@ export interface OmniCalendarSettings {
 	defaultReminderAllDay: number;
 	/** Also announce the reminders of Google / Outlook events in Obsidian (they are also sent by Google / Outlook themselves). */
 	remindRemote: boolean;
-	/** Desktop: a system notification, a pop-up inside Obsidian, or both. Phones always get the pop-up. */
-	reminderStyle: "system" | "popup" | "both";
+	/**
+	 * Desktop: a system notification, a pop-up inside Obsidian, or both (default since 1.10.1: a system notification can
+	 * be blocked by the computer without Obsidian knowing). Phones always get the pop-up.
+	 */
+	reminderDisplay: "system" | "popup" | "both";
+	/** A small bell after the title of events with a reminder (calendar views, not the mini calendar). */
+	reminderBell: boolean;
+	/** @deprecated 1.10.0, default "system"; migrated into reminderDisplay on load. */
+	reminderStyle?: "system" | "popup" | "both";
 	/** @deprecated replaced by sidebarView (migrated on load). */
 	sidebarOnStartup?: SidebarView;
 	notesFolder: string;

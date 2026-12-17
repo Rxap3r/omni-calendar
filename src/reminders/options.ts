@@ -1,3 +1,4 @@
+import type { DropdownComponent } from "obsidian";
 import { plural } from "../util";
 
 /** Reminder choices offered in the event dialog and the settings (minutes before the start; -1 = none). */
@@ -22,10 +23,20 @@ export function leadTime(minutes: number): string {
 	return plural(minutes, "minute");
 }
 
-/** The choices as dropdown options, plus `current` when it isn't one of them (e.g. 20 minutes set in Google). */
-export function reminderOptions(current?: number): Record<string, string> {
+/**
+ * The choices as [value, label] pairs in order ("No reminder" first), plus `current` when it isn't one of them (e.g. 20
+ * minutes set in Google). A list, not an object: an object would put "-1" after the numbers ("No reminder" last).
+ */
+export function reminderOptions(current?: number): [string, string][] {
 	const list = [...REMINDER_CHOICES];
 	if (current !== undefined && current >= 0 && !list.includes(current)) list.push(current);
 	list.sort((a, b) => a - b);
-	return Object.fromEntries(list.map((m) => [String(m), reminderLabel(m)]));
+	return list.map((m) => [String(m), reminderLabel(m)]);
+}
+
+/** Fill a dropdown with the reminder choices and select `value` (-1 = none). */
+export function reminderDropdown(d: DropdownComponent, value: number | undefined, onChange: (minutes: number) => void) {
+	const v = value ?? -1;
+	for (const [k, label] of reminderOptions(v)) d.addOption(k, label);
+	d.setValue(String(v)).onChange((x) => onChange(Number(x)));
 }

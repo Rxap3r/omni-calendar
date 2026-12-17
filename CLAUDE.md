@@ -308,22 +308,32 @@ CSS is in `styles.css`. Every class is prefixed `ch-`, and it uses Obsidian CSS 
   - `due.ts` (pure, tested in `tests/sync`): due when its time has come and the event hasn't ended, or it came due while
     Obsidian wasn't checking (closed / asleep, `lastCheck`); never older than a day; once per id (`key|start|minutes`, so a
     moved event or changed time reminds again); snooze 5 min.
-  - `ReminderService.ts` (`plugin.reminders`): checks every 20 s + on window focus; starts after the first refresh of
-    Google/Outlook (or 1 min). State and the switch *Remind me on this device* are **per device** (`app.saveLocalStorage`,
+  - `ReminderService.ts` (`plugin.reminders`): checks every 20 s + on window focus; **starts first thing in
+    `onLayoutReady`** (1.10.1 fix: in 1.10.0 it started after the sidebar setup + first refresh, and real reminders never
+    came when a step got stuck – *Test* still worked). For 2 min after the start `lastCheck` isn't advanced, so missed
+    Google/Outlook reminders are found once they're downloaded. `check()` catches errors (`lastError`); the settings show
+    a status line (`lastRun`, `nextReminder()`). State and the switch *Remind me on this device* are **per device** (`app.saveLocalStorage`,
     keys `omni-calendar-reminders`, `omni-calendar-reminders-off`), not data.json. Desktop: `Notification` (click opens the
-    event), falls back to the pop-up when blocked; setting `reminderStyle` system/popup/both. Phones: pop-up = an Obsidian
+    event; asks for the permission if undecided; `onerror` → pop-up); setting `reminderDisplay` both (default since 1.10.1)
+    / system / popup – migrated from 1.10.0's `reminderStyle` (system → both). Phones: pop-up = an Obsidian
     `Notice` (duration 0) with Open / Snooze / Dismiss – doesn't take the focus (no keyboard on tablets).
   - Settings tab **Reminders** (`settings/remindersTab.ts`): `remindersEnabled` (main switch, hides the field),
     `defaultReminder` (10 min), `defaultReminderAllDay` (none), `remindRemote`, ICS rows, *Test* button. All-day reminders
     count from midnight (as in Google/Outlook).
   - The UI tests stop the timer (`entry.ts`) and call `plugin.reminders.check(now)` themselves (`specs/reminders.cjs`).
-  - Not built (ideas): several reminders per event, reminders for tasks, a bell on event chips.
+  - 1.10.1 also: the pop-up only closes through its buttons (click on the box stops propagation – Obsidian closes notices
+    on any click); *Snooze…* → 5/10/15 min (`SNOOZE_CHOICES`) in place; ticked-off tracked events don't remind
+    (`tickedOff`); dropdowns use `reminderDropdown()` (an ordered list – `addOptions({...})` put "-1" = *No reminder* last);
+    bell `reminderMark()` in `views/shared.ts` (month chips, week/day, agenda; not the mini calendar; setting `reminderBell`).
+  - Not built (ideas): several reminders per event, reminders for tasks.
 - Other ideas are in the README roadmap.
 
 ## Where we stopped (keep this section up to date at the end of a session)
 
 **State:** everything up to **1.9.5** is merged and released (tags 1.8.0 … 1.9.5, PRs #28–#39). `dev-branch` = `main`,
-**1.10.0** (reminders, see the roadmap section above) is in a PR from `dev-branch`; once merged and tagged, the next change needs **1.10.1**, or **1.11.0** for repeating tasks. 1.9.5: unlocking the
+**1.10.0** (reminders) is merged and released (PR #40). **1.10.1** (the reminders fix + small
+changes, see CHANGELOG) is in a PR from `dev-branch`; once merged and tagged, the next change needs **1.10.2**, or **1.11.0**
+for repeating tasks. 1.9.5: unlocking the
 calendar always asks first (icon, ribbon menu, command). 1.9.4 contains: the step c switch split
 in two (`tasksNoteExtras` = main "Create note for tasks", `tasksSubtaskExtras` = "Notes and descriptions on subtasks");
 switch `tasksOnEvents` ("Tasks on events": event Tasks section, *Add task…*, "2/5", tracked-event progress and the
@@ -340,7 +350,8 @@ icon right of the view title (clear when locked, faint when not; click locks; un
 ribbon menu and command – maintainer's choice).
 
 **Next on the roadmap (agreed order):**
-1. **1.10** – reminders (PR open; the maintainer tests on real devices after the release).
+1. **1.10** – reminders: released in 1.10.0; the maintainer reported that real reminders didn't appear (Test did) –
+   fixed in 1.10.1 (PR open), to be confirmed on the real computer and phone.
 2. **1.11** – repeating tasks, tasks on repeating events per repeat, *Track as task* for repeats. Design agreed (see
    *Roadmap → 1.11*), three steps; **wait for the maintainer's go** before starting. Then the "Other ideas".
 3. Undecided: a progress log on events (see the roadmap note above; only if the maintainer asks).

@@ -16,6 +16,10 @@ Bugs that are known but not fixed yet are listed under **Known bugs**, so nothin
 
 Details of earlier versions are in the GitHub releases and pull requests. Recent highlights:
 
+- **1.10.1** – Fixed: reminders of real events didn't appear (only *Test* did). Also: a status line in *Settings →
+  Reminders* (last check, next reminder); system notification **and** pop-up by default on the computer; the pop-up only
+  closes with its buttons; *Snooze…* 5 / 10 / 15 min; ticked-off tracked events stay quiet; *No reminder* first in the
+  list; a small 🔔 on events with a reminder (can be turned off).
 - **1.10.0** – **Reminders for events:** a *Reminder* field in the event dialog; a system notification on the computer
   (click opens the event), a pop-up in Obsidian on the phone (*Open*, *Snooze 5 min*, *Dismiss*); missed reminders shown
   on the next start. Google / Outlook reminders are saved there too, so the phone's calendar app notifies even when

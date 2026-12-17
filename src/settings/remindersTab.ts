@@ -1,8 +1,8 @@
 import { Setting } from "obsidian";
 import { SettingsContext } from "./controls";
-import { reminderOptions } from "../reminders/options";
+import { reminderDropdown } from "../reminders/options";
 import { CalendarOccurrence } from "../types";
-import { MS_MIN } from "../dateUtils";
+import { dayDiff, formatDate, formatTime, MS_MIN, startOfDay } from "../dateUtils";
 
 /** Tab "Reminders" (1.10): event reminders and how they are shown. */
 export function remindersTab(ctx: SettingsContext, el: HTMLElement) {
@@ -23,16 +23,17 @@ export function remindersTab(ctx: SettingsContext, el: HTMLElement) {
 		.setName("Remind me on this device")
 		.setDesc("Turn this off on a device that shouldn't remind you, e.g. a second computer, so you don't get every reminder twice. Only this device is changed.")
 		.addToggle((t) => t.setValue(reminders.onThisDevice).onChange((v) => (reminders.onThisDevice = v)));
+	if (reminders.onThisDevice) reminderStatus(ctx, el);
 
 	new Setting(el)
 		.setName("How to remind on the computer")
-		.setDesc("Phones always show a pop-up inside Obsidian: Obsidian can't send phone notifications. Reminders only appear while Obsidian is running; ones missed while it was closed are shown when it starts again (up to a day later).")
+		.setDesc("“Both” (default): a system notification, and a pop-up in Obsidian that stays until you answer it – in case the computer hides the notification. Phones always show the pop-up: Obsidian can't send phone notifications. Reminders only appear while Obsidian is running; ones missed while it was closed are shown when it starts again (up to a day later). “Test” shows a test reminder and tells you if the computer blocks notifications.")
 		.addDropdown((d) =>
 			d
-				.addOptions({ system: "System notification", popup: "Pop-up in Obsidian", both: "Both" })
-				.setValue(s.reminderStyle)
+				.addOptions({ both: "Both", system: "System notification only", popup: "Pop-up in Obsidian only" })
+				.setValue(s.reminderDisplay)
 				.onChange(async (v) => {
-					s.reminderStyle = v === "popup" || v === "both" ? v : "system";
+					s.reminderDisplay = v === "popup" || v === "system" ? v : "both";
 					await ctx.save();
 				})
 		)
@@ -43,7 +44,17 @@ export function remindersTab(ctx: SettingsContext, el: HTMLElement) {
 					key: `test:${Date.now()}`, sourceId: "", title: "Test reminder", start, end: new Date(start.getTime() + 30 * MS_MIN),
 					allDay: false, color: "var(--interactive-accent)", readOnly: true, recurring: false, reminder: 10,
 				};
-				reminders.test(occ);
+				void reminders.test(occ);
+			})
+		);
+
+	new Setting(el)
+		.setName("Bell on events with a reminder")
+		.setDesc("A small 🔔 after the title in the calendar (month, week, day, agenda), for events that haven't ended yet.")
+		.addToggle((t) =>
+			t.setValue(s.reminderBell).onChange(async (v) => {
+				s.reminderBell = v;
+				await ctx.save();
 			})
 		);
 
@@ -52,8 +63,8 @@ export function remindersTab(ctx: SettingsContext, el: HTMLElement) {
 		.setName("Default reminder")
 		.setDesc("For new events with a time. Can be changed in each event.")
 		.addDropdown((d) =>
-			d.addOptions(reminderOptions(s.defaultReminder)).setValue(String(s.defaultReminder)).onChange(async (v) => {
-				s.defaultReminder = Number(v);
+			reminderDropdown(d, s.defaultReminder, async (v) => {
+				s.defaultReminder = v;
 				await ctx.save();
 			})
 		);
@@ -61,8 +72,8 @@ export function remindersTab(ctx: SettingsContext, el: HTMLElement) {
 		.setName("Default reminder for all-day events")
 		.setDesc("Counted from midnight at the start of the day: “At the start” reminds at 00:00, “1 day before” at 00:00 the day before.")
 		.addDropdown((d) =>
-			d.addOptions(reminderOptions(s.defaultReminderAllDay)).setValue(String(s.defaultReminderAllDay)).onChange(async (v) => {
-				s.defaultReminderAllDay = Number(v);
+			reminderDropdown(d, s.defaultReminderAllDay, async (v) => {
+				s.defaultReminderAllDay = v;
 				await ctx.save();
 			})
 		);
@@ -84,8 +95,7 @@ export function remindersTab(ctx: SettingsContext, el: HTMLElement) {
 			.setDesc("Subscription (read-only): one reminder for all of its events.")
 			.setClass("ch-ics-reminder")
 			.addDropdown((d) =>
-				d.addOptions(reminderOptions(src.reminder)).setValue(String(src.reminder ?? -1)).onChange(async (v) => {
-					const n = Number(v);
+				reminderDropdown(d, src.reminder, async (n) => {
 					if (n >= 0) src.reminder = n;
 					else delete src.reminder;
 					await ctx.save();
@@ -93,4 +103,39 @@ export function remindersTab(ctx: SettingsContext, el: HTMLElement) {
 			);
 	}
 	if (!icsSources.length) el.createDiv({ cls: "setting-item-description ch-muted", text: "Subscribed calendars (ICS) would be listed here, each with its own reminder." });
+}
+
+/**
+ * "Last check 14:03 · Next: “Call with Anna”, today 14:05": shows that reminders are running and which one comes next,
+ * or what went wrong (1.10.1).
+ */
+function reminderStatus(ctx: SettingsContext, el: HTMLElement) {
+	const r = ctx.plugin.reminders;
+	const use24h = ctx.plugin.settings.use24h;
+	const line = el.createDiv({ cls: "ch-reminder-status setting-item-description" });
+	if (r.lastRun === null) {
+		line.setText("⚠ Reminders haven't started yet. If this stays, restart Obsidian.");
+		line.addClass("mod-warning");
+		return;
+	}
+	if (r.lastError) {
+		line.setText(`⚠ The last reminder check failed: ${r.lastError}`);
+		line.addClass("mod-warning");
+		return;
+	}
+	const parts = [`Last check ${formatTime(new Date(r.lastRun), use24h)}`];
+	try {
+		const next = r.nextReminder();
+		if (next) {
+			const at = new Date(next.at);
+			const days = dayDiff(startOfDay(new Date()), at);
+			const day = days === 0 ? "today" : days === 1 ? "tomorrow" : formatDate(at, { weekday: "short", day: "numeric", month: "short" });
+			parts.push(`Next reminder: “${next.occ.title}”, ${day} ${formatTime(at, use24h)}`);
+		} else {
+			parts.push("No reminders in the next 4 weeks");
+		}
+	} catch (e) {
+		parts.push(`⚠ ${e instanceof Error ? e.message : String(e)}`);
+	}
+	line.setText(parts.join(" · "));
 }

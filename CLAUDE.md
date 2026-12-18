@@ -299,7 +299,7 @@ CSS is in `styles.css`. Every class is prefixed `ch-`, and it uses Obsidian CSS 
     - Period settings use `periodSetting()` in `settings/controls.ts`. Use it for any new "how long / how far" setting.
       Every such setting must offer the **same** `STANDARD_PERIODS` (7d, 2w, 30d, 60d, 90d, 6mo, 1y), plus setting-specific extras and "Custom…". The maintainer asked for this uniformity, and a test checks it.
   - **Later:** Microsoft To Do sync (`Tasks.ReadWrite`, re-consent needed), Google Tasks, task reminders.
-- **Reminders (1.10, on `dev-branch`; the maintainer asked for them before repeating tasks):** `src/reminders/`.
+- **Reminders (1.10.0 + 1.10.1, released; the maintainer asked for them before repeating tasks):** `src/reminders/`.
   - One reminder per event, minutes before the start (0 = at the start): `LocalEvent.reminder`, `CalendarOccurrence.reminder`,
     ICS subscriptions `CalendarSource.reminder` (one for all its events). Google: `reminders.overrides` (popup; read: the
     earliest pop-up, or the calendar's `defaultReminders` for `useDefault` timed events); Outlook: `isReminderOn` +
@@ -331,9 +331,8 @@ CSS is in `styles.css`. Every class is prefixed `ch-`, and it uses Obsidian CSS 
 ## Where we stopped (keep this section up to date at the end of a session)
 
 **State:** everything up to **1.9.5** is merged and released (tags 1.8.0 … 1.9.5, PRs #28–#39). `dev-branch` = `main`,
-**1.10.0** (reminders) is merged and released (PR #40). **1.10.1** (the reminders fix + small
-changes, see CHANGELOG) is in a PR from `dev-branch`; once merged and tagged, the next change needs **1.10.2**, or **1.11.0**
-for repeating tasks. 1.9.5: unlocking the
+**1.10.0** (reminders, PR #40) and **1.10.1** (the reminders fix + small changes, PR #41) are merged
+and released. The next change needs **1.10.2**, or **1.11.0** for repeating tasks. 1.9.5: unlocking the
 calendar always asks first (icon, ribbon menu, command). 1.9.4 contains: the step c switch split
 in two (`tasksNoteExtras` = main "Create note for tasks", `tasksSubtaskExtras` = "Notes and descriptions on subtasks");
 switch `tasksOnEvents` ("Tasks on events": event Tasks section, *Add task…*, "2/5", tracked-event progress and the
@@ -351,7 +350,7 @@ ribbon menu and command – maintainer's choice).
 
 **Next on the roadmap (agreed order):**
 1. **1.10** – reminders: released in 1.10.0; the maintainer reported that real reminders didn't appear (Test did) –
-   fixed in 1.10.1 (PR open), to be confirmed on the real computer and phone.
+   fixed in 1.10.1 (released), to be confirmed on the real computer and phone.
 2. **1.11** – repeating tasks, tasks on repeating events per repeat, *Track as task* for repeats. Design agreed (see
    *Roadmap → 1.11*), three steps; **wait for the maintainer's go** before starting. Then the "Other ideas".
 3. Undecided: a progress log on events (see the roadmap note above; only if the maintainer asks).
